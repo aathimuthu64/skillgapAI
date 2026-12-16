@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Compare Government Jobs | SkillGapAI{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h3 class="fw-bold mb-1">Side-by-Side Government Job Comparison</h3>
+    <p class="text-muted mb-0">Select 2 to 4 verified notifications to compare official eligibility, pay, deadlines, and vacancy terms.</p>
+  </div>
+  <a href="{{ url_for('jobs.government_list') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-left me-1"></i> Back to Gov Jobs</a>
+</div>
+
+<div class="card p-3 mb-4">
+  <form method="GET" class="row g-2 align-items-end">
+    <div class="col-md-10">
+      <label class="form-label small fw-semibold">Select 2 to 4 Confirmed Notifications (Hold Ctrl/Cmd to select multiple)</label>
+      <select name="job_ids" multiple size="5" class="form-select form-select-sm">
+        {% for gj in all_gov %}
+          <option value="{{ gj.id }}" {{ 'selected' if gj.id in selected_ids }}>
+            [{{ gj.notification_number }}] {{ gj.recruitment_name }} — {{ gj.post_name }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-primary w-100"><i class="bi bi-columns-gap me-1"></i> Compare</button>
+    </div>
+  </form>
+</div>
+
+{% if compared|length >= 2 %}
+{% if summary_notes %}
+<div class="alert alert-info small mb-4">
+  <strong><i class="bi bi-info-circle me-1"></i>Comparison Summary:</strong>
+  <ul class="mb-0 mt-1">
+    {% for note in summary_notes %}<li>{{ note }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card p-3">
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle small mb-0">
+      <thead class="table-light">
+        <tr>
+          <th style="width:18%;">Criterion</th>
+          {% for c in compared %}
+          <th>
+            <a href="{{ url_for('jobs.government_detail', job_id=c.job.id) }}" class="text-decoration-none">{{ c.job.recruitment_name }}</a>
+            <div class="text-muted fw-normal">{{ c.job.notification_number }}</div>
+            <a href="{{ c.job.official_notification_url }}" target="_blank" rel="noopener" class="small">Official Notice &nearr;</a>
+          </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in comparison_rows %}
+        <tr class="{{ 'table-warning-subtle' if row.has_diff else '' }}">
+          <td class="fw-semibold">
+            {{ row.label }}
+            {% if row.has_diff %}<span class="badge bg-warning text-dark ms-1">Differs</span>{% endif %}
+          </td>
+          {% for val in row.cells %}
+          <td class="{{ 'text-muted fst-italic' if val == missing_token else '' }}">
+            {% if row.label == 'Your Eligibility Status' %}
+              <span class="badge bg-{{ 'success' if val in ['Eligible', 'Potentially Eligible'] else ('danger' if val == 'Not Eligible' else ('secondary' if val == 'Needs More Information' else 'warning text-dark')) }}">{{ val }}</span>
+            {% else %}
+              {{ val }}
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="alert alert-warning">Select at least 2 confirmed notifications to compare side by side.</div>
+{% endif %}
+{% endblock %}

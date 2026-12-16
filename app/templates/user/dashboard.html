@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}User Dashboard | SkillGapAI{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold mb-1">Welcome, {{ current_user.full_name }}</h3>
+    <p class="text-muted mb-0">Overview of your verified skills, smart job alerts, and dual-sector readiness.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('resume.upload') }}" class="btn btn-primary"><i class="bi bi-cloud-upload me-1"></i> Upload Resume</a>
+    <a href="{{ url_for('user.download_pdf_report') }}" class="btn btn-outline-primary"><i class="bi bi-file-earmark-pdf me-1"></i> PDF Report</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card p-3 stat-card">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted small">Verified Skills</div>
+          <div class="fs-3 fw-bold text-primary">{{ verified_skill_count }}</div>
+        </div>
+        <div class="stat-icon"><i class="bi bi-award"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card p-3 stat-card">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted small">Resumes Uploaded</div>
+          <div class="fs-3 fw-bold text-primary">{{ resume_count }}</div>
+        </div>
+        <div class="stat-icon"><i class="bi bi-file-earmark-text"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card p-3 stat-card">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted small">Eligible Gov Posts</div>
+          <div class="fs-3 fw-bold text-success">{{ gov_summary['eligible_total'] }}</div>
+        </div>
+        <div class="stat-icon"><i class="bi bi-bank"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card p-3 stat-card">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted small">Saved Jobs</div>
+          <div class="fs-3 fw-bold text-primary">{{ saved_count }}</div>
+        </div>
+        <div class="stat-icon"><i class="bi bi-bookmark-heart"></i></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header py-3 d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-bar-chart text-primary me-2"></i>Top Private Job Match Scores (%)</span>
+        <a href="{{ url_for('jobs.private_list') }}" class="btn btn-sm btn-outline-primary">View All Matches</a>
+      </div>
+      <div class="card-body">
+        <canvas id="topMatchesChart" height="100"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header py-3 d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-bell-fill text-primary me-2"></i>Smart Job Alerts (Profile Match &ge; 55%)</span>
+        <a href="{{ url_for('jobs.private_list') }}" class="small text-decoration-none">Browse All Jobs</a>
+      </div>
+      <div class="card-body">
+        {% if smart_alerts %}
+          {% for item in smart_alerts %}
+          <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2">
+            <div>
+              <a href="{{ url_for('jobs.private_detail', job_id=item.job.id) }}" class="fw-semibold text-decoration-none">{{ item.job.title }}</a>
+              <div class="small text-muted">{{ item.job.company.name }} &bull; {{ item.job.location }} &bull; {{ item.job.salary_display }}</div>
+            </div>
+            <div class="text-end">
+              <span class="badge bg-{{ 'success' if item.result.match_score >= 80 else 'primary' }}">{{ item.result.match_score }}%</span>
+              <div><a href="{{ url_for('jobs.skill_gap', sector='private', job_id=item.job.id) }}" class="small">Skill Gap</a></div>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted mb-0">Complete your profile or upload a resume to receive smart job alerts.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header py-3"><i class="bi bi-megaphone text-primary me-2"></i>Platform &amp; Recruitment Notifications</div>
+      <div class="card-body">
+        {% for n in notifications %}
+          <div class="border-bottom pb-2 mb-2">
+            <div class="d-flex justify-content-between">
+              <strong class="small">{{ n.title }}</strong>
+              <span class="badge bg-light text-dark border">{{ n.notification_type }}</span>
+            </div>
+            <p class="small text-muted mb-1">{{ n.message }}</p>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No notifications at this time.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const mCtx = document.getElementById('topMatchesChart');
+if (mCtx) {
+  new Chart(mCtx, {
+    type: 'bar',
+    data: {
+      labels: {{ top_chart_labels|tojson }},
+      datasets: [{
+        label: 'Match Score %',
+        data: {{ top_chart_scores|tojson }},
+        backgroundColor: '#1976d2',
+        borderRadius: 6
+      }]
+    },
+    options: { scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
+  });
+}
+</script>
+{% endblock %}

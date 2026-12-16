@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Manage Companies | Admin{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-1">Manage Partner Companies</h3>
+<p class="text-muted mb-4">Add, activate, deactivate, or delete private-sector employer records.</p>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card p-4">
+      <h5 class="fw-bold text-primary mb-3">Add Company</h5>
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add">
+        <div class="mb-2"><label class="form-label small">Company Name</label><input type="text" name="name" class="form-control form-control-sm" required></div>
+        <div class="mb-2"><label class="form-label small">Industry</label><input type="text" name="industry" class="form-control form-control-sm"></div>
+        <div class="mb-2"><label class="form-label small">Location</label><input type="text" name="location" class="form-control form-control-sm"></div>
+        <div class="mb-2"><label class="form-label small">Website</label><input type="url" name="website" class="form-control form-control-sm"></div>
+        <div class="mb-3"><label class="form-label small">Description</label><textarea name="description" rows="2" class="form-control form-control-sm"></textarea></div>
+        <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="is_demo_data" id="compDemo"><label class="form-check-label small" for="compDemo">Internal test record</label></div>
+        <button type="submit" class="btn btn-primary btn-sm w-100">Add Company</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card p-3">
+      <table class="table table-sm align-middle">
+        <thead><tr><th>Company</th><th>Industry &amp; Location</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for c in companies %}
+          <tr>
+            <td><strong>{{ c.name }}</strong>{% if c.is_demo_data %} <span class="badge badge-demo">DEMO</span>{% endif %}</td>
+            <td class="small">{{ c.industry }} &bull; {{ c.location }}</td>
+            <td><span class="badge bg-{{ 'success' if c.is_active else 'secondary' }}">{{ 'Active' if c.is_active else 'Inactive' }}</span></td>
+            <td>
+              <form method="POST" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="toggle">
+                <input type="hidden" name="company_id" value="{{ c.id }}">
+                <button class="btn btn-sm btn-outline-primary" type="submit">Toggle</button>
+              </form>
+              <form method="POST" class="d-inline" onsubmit="return confirm('Delete company?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="company_id" value="{{ c.id }}">
+                <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

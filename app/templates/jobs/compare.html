@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Job Comparison | SkillGapAI{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-1">Side-by-Side Job Comparison</h3>
+<p class="text-muted mb-4">Select 2 or 3 private-sector jobs to compare qualification, salary, experience, match score, and missing skills.</p>
+
+<div class="card p-3 mb-4">
+  <form method="GET" class="row g-2 align-items-end">
+    <div class="col-md-10">
+      <label class="form-label small fw-semibold">Choose up to 3 jobs (Ctrl+Click to select multiple)</label>
+      <select name="job_ids" class="form-select" multiple size="4">
+        {% for j in all_jobs %}
+          <option value="{{ j.id }}" {{ 'selected' if j.id in selected_ids }}>{{ j.title }} — {{ j.company.name }} ({{ j.location }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-primary w-100">Compare Selected</button>
+    </div>
+  </form>
+</div>
+
+{% if compared %}
+<div class="card p-4">
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle">
+      <thead class="table-primary">
+        <tr>
+          <th style="width: 18%;">Criteria</th>
+          {% for c in compared %}
+            <th>{{ c.job.title }}<div class="small fw-normal">{{ c.job.company.name }}</div></th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="fw-bold">Match Score</td>
+          {% for c in compared %}
+          <td>
+            <span class="fs-5 fw-bold text-primary">{{ c.res.match_score }}%</span>
+            <span class="badge bg-{{ 'success' if c.res.match_category == 'Strong Match' else ('warning text-dark' if c.res.match_category == 'Partial Match' else 'danger') }} ms-1">{{ c.res.match_category }}</span>
+          </td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <td class="fw-bold">Required Qualification</td>
+          {% for c in compared %}<td>{{ c.job.required_qualification }}</td>{% endfor %}
+        </tr>
+        <tr>
+          <td class="fw-bold">Salary Range</td>
+          {% for c in compared %}<td>{{ c.job.salary_display }}</td>{% endfor %}
+        </tr>
+        <tr>
+          <td class="fw-bold">Required Experience</td>
+          {% for c in compared %}<td>{{ c.job.required_experience_years }} year(s)</td>{% endfor %}
+        </tr>
+        <tr>
+          <td class="fw-bold">Location &amp; Type</td>
+          {% for c in compared %}<td>{{ c.job.location }} ({{ c.job.job_type }})</td>{% endfor %}
+        </tr>
+        <tr>
+          <td class="fw-bold">Required Skills</td>
+          {% for c in compared %}
+          <td>{% for s in c.res.required_skills %}<span class="skill-pill skill-neutral">{{ s }}</span>{% endfor %}</td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <td class="fw-bold">Your Missing Skills</td>
+          {% for c in compared %}
+          <td>{% for s in c.res.missing_skills %}<span class="skill-pill skill-missing">{{ s }}</span>{% else %}<span class="text-success fw-semibold">None!</span>{% endfor %}</td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <td class="fw-bold">Actions</td>
+          {% for c in compared %}
+          <td>
+            <a href="{{ url_for('jobs.skill_gap', sector='private', job_id=c.job.id) }}" class="btn btn-sm btn-outline-primary">Skill Gap</a>
+            <a href="{{ c.job.application_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">Apply</a>
+          </td>
+          {% endfor %}
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

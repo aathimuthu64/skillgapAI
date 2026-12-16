@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard | SkillGapAI{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Administrator Analytics Dashboard</h3>
+    <p class="text-muted mb-0">System-wide statistics, job matching analytics, and audit trail.</p>
+  </div>
+  <a href="{{ url_for('admin.private_jobs') }}" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i> Manage Jobs</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card p-3 stat-card">
+      <div class="text-muted small">Registered Candidates</div>
+      <div class="fs-3 fw-bold text-primary">{{ stats.users }}</div>
+      <div class="small text-muted">{{ stats.resumes }} resumes analyzed</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card p-3 stat-card">
+      <div class="text-muted small">Private Vacancies</div>
+      <div class="fs-3 fw-bold text-primary">{{ stats.open_private }} / {{ stats.private_jobs }}</div>
+      <div class="small text-muted">{{ stats.companies }} companies</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card p-3 stat-card">
+      <div class="text-muted small">Government Recruitments</div>
+      <div class="fs-3 fw-bold text-primary">{{ stats.open_gov }} / {{ stats.gov_jobs }}</div>
+      <div class="small text-muted">{{ stats.elig_logged }} eligibility checks</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card p-3 stat-card">
+      <div class="text-muted small">Skills &amp; Matches</div>
+      <div class="fs-3 fw-bold text-primary">{{ stats.skills }}</div>
+      <div class="small text-muted">{{ stats.matches_logged }} job matches logged</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="card p-4 h-100">
+      <h5 class="fw-bold text-primary mb-3">Most In-Demand Skills Across Jobs</h5>
+      <canvas id="adminSkillsChart" height="150"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card p-4 h-100">
+      <h5 class="fw-bold text-primary mb-3">Job Match Distribution</h5>
+      {% if match_chart %}
+        <canvas id="adminMatchChart" height="180"></canvas>
+      {% else %}
+        <p class="text-muted">No candidate match logs recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card p-4">
+  <h5 class="fw-bold mb-3">Recent Administrator Audit Logs</h5>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle">
+      <thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Table</th><th>Details</th></tr></thead>
+      <tbody>
+        {% for log in recent_logs %}
+        <tr>
+          <td class="small">{{ log.created_at.strftime('%d %b %Y %H:%M') }}</td>
+          <td>{{ log.admin.full_name if log.admin else log.admin_id }}</td>
+          <td><span class="badge bg-light text-primary border">{{ log.action }}</span></td>
+          <td class="small text-muted">{{ log.target_table }}</td>
+          <td class="small">{{ log.details }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-muted">No admin actions logged yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+new Chart(document.getElementById('adminSkillsChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ top_skills|map(attribute=0)|list|tojson }},
+    datasets: [{
+      label: 'Job Postings Requiring Skill',
+      data: {{ top_skills|map(attribute=1)|list|tojson }},
+      backgroundColor: '#1976d2',
+      borderRadius: 5
+    }]
+  },
+  options: { plugins: { legend: { display: false } } }
+});
+const am = document.getElementById('adminMatchChart');
+if (am) {
+  new Chart(am, {
+    type: 'pie',
+    data: {
+      labels: {{ match_chart.keys()|list|tojson }},
+      datasets: [{
+        data: {{ match_chart.values()|list|tojson }},
+        backgroundColor: ['#16a34a', '#f59e0b', '#dc2626']
+      }]
+    }
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% set hide_sidebar = true %}
+{% block title %}About | SkillGapAI{% endblock %}
+{% block public_content %}
+<div class="container py-5">
+  <div class="card p-4 p-lg-5">
+    <h2 class="fw-bold text-primary mb-3">About SkillGapAI</h2>
+    <p class="lead text-muted">
+      <strong>SkillGapAI</strong> is an enterprise-ready career intelligence and job eligibility platform built to connect candidates with current private-sector opportunities and official government recruitments through transparent, explainable skill analysis.
+    </p>
+    <hr>
+    <div class="row g-4 mt-2">
+      <div class="col-md-6">
+        <h5 class="fw-bold">Why SkillGapAI?</h5>
+        <p>Job seekers frequently apply without clear visibility into the exact technical skills missing from their resume or whether they meet strict age, qualification, category relaxation, and certificate rules in government recruitment notifications.</p>
+      </div>
+      <div class="col-md-6">
+        <h5 class="fw-bold">How It Works</h5>
+        <p>The platform extracts structured data from PDF and DOCX resumes using NLP synonym normalization, scores live private-sector openings via weighted multi-criteria + TF-IDF matching, verifies government eligibility deterministically, and builds personalized upskilling roadmaps.</p>
+      </div>
+      <div class="col-12">
+        <div class="alert alert-light border mb-0">
+          <i class="bi bi-shield-check text-primary me-2"></i>
+          <strong>Verification &amp; Source Transparency:</strong> Every private opening links directly to its live feed or corporate careers page, and every government recruitment links directly to the official recruiting portal for final application submission.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

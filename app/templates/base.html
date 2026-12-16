@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}AI Skill Gap Analyzer &amp; Job Eligibility System{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg top-navbar sticky-top">
+    <div class="container-fluid px-3 px-lg-4">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-primary" href="{{ url_for('main.home') }}">
+        <span class="navbar-brand-icon"><i class="bi bi-cpu-fill"></i></span>
+        <span>SkillGap<span class="text-dark">AI</span></span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('main.home') }}">Home</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('main.about') }}">About</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('main.features') }}">Features</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('jobs.private_list') }}">Private Jobs</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('jobs.government_list') }}">Government Jobs</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('main.contact') }}">Contact</a></li>
+        </ul>
+        <div class="d-flex align-items-center gap-2">
+          {% if current_user.is_authenticated %}
+            {% if current_user.is_admin %}
+              <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-shield-lock me-1"></i>Admin Panel
+              </a>
+            {% else %}
+              <a href="{{ url_for('user.dashboard') }}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-speedometer2 me-1"></i>Dashboard
+              </a>
+            {% endif %}
+            <span class="badge bg-light text-dark border px-2 py-2 d-none d-md-inline">
+              <i class="bi bi-person-circle text-primary me-1"></i>{{ current_user.full_name }}
+            </span>
+            <a href="{{ url_for('auth.logout') }}" class="btn btn-primary btn-sm">Logout</a>
+          {% else %}
+            <a href="{{ url_for('auth.login') }}" class="btn btn-outline-primary btn-sm">Login</a>
+            <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Register</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  {% set show_sidebar = current_user.is_authenticated and not (hide_sidebar|default(false)) %}
+
+  {% if show_sidebar %}
+  <div class="d-lg-none bg-white border-bottom px-3 py-2 d-flex justify-content-between align-items-center">
+    <button class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileWorkspaceMenu" aria-controls="mobileWorkspaceMenu">
+      <i class="bi bi-layout-sidebar-inset"></i>
+      <span>Workspace Menu</span>
+    </button>
+    <span class="small text-muted fw-semibold">{{ 'Admin Console' if current_user.is_admin else 'Candidate Menu' }}</span>
+  </div>
+
+  <div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="mobileWorkspaceMenu" aria-labelledby="mobileWorkspaceMenuLabel" style="width: 280px;">
+    <div class="offcanvas-header border-bottom">
+      <h6 class="offcanvas-title fw-bold text-primary" id="mobileWorkspaceMenuLabel">
+        <i class="bi bi-cpu-fill me-2"></i>SkillGapAI Menu
+      </h6>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body sidebar-nav border-0 w-100 p-2">
+      {% include "partials/_sidebar_links.html" %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="{{ 'app-wrapper' if show_sidebar else 'd-flex flex-column flex-grow-1' }}">
+    {% if show_sidebar %}
+    <aside class="sidebar desktop-sidebar">
+      {% include "partials/_sidebar_links.html" %}
+    </aside>
+    {% endif %}
+    <main class="{{ 'main-content' if show_sidebar else 'flex-grow-1' }}">
+      <div class="{{ '' if (show_sidebar or full_bleed|default(false)) else 'container py-3' }}">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="{{ 'container mt-3' if full_bleed|default(false) else '' }}">
+              {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show auto-dismiss" role="alert">
+                  {{ message }}
+                  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+        {% block content %}{% block public_content %}{% endblock %}{% endblock %}
+      </div>
+    </main>
+  </div>
+
+  <footer class="footer-bar py-3 mt-auto">
+    <div class="container-fluid px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span><strong>SkillGapAI</strong> &mdash; Intelligent Career Readiness, Skill Gap &amp; Eligibility Platform</span>
+      <span class="text-muted">Powered by NLP Resume Parsing, Live Private Job Feeds &amp; Official Recruitment Portals.</span>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

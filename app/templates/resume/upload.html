@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Resume Upload | SkillGapAI{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card p-4">
+      <h3 class="fw-bold text-primary mb-2"><i class="bi bi-cloud-arrow-up me-2"></i>Upload Resume (PDF or DOCX)</h3>
+      <p class="text-muted">Upload your resume for real NLP text &amp; skill extraction. Maximum file size: 5 MB. We never fabricate missing resume fields.</p>
+      <form method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="border border-2 border-primary-subtle rounded-4 p-4 text-center bg-light mb-3">
+          <i class="bi bi-file-earmark-arrow-up display-5 text-primary"></i>
+          <div class="mt-2 mb-3">
+            <label for="resumeFile" class="form-label fw-semibold">Choose PDF or DOCX file</label>
+            <input type="file" id="resumeFile" name="resume_file" accept=".pdf,.docx" class="form-control" required>
+          </div>
+          <div class="small text-muted">Validated securely using extension, file size, and binary signature checks.</div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg w-100">
+          <i class="bi bi-cpu me-2"></i>Analyze Resume Now
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card p-4 h-100">
+      <h5 class="fw-bold mb-3"><i class="bi bi-clock-history text-primary me-2"></i>Previously Uploaded Resumes</h5>
+      {% if existing_resumes %}
+        <div class="list-group">
+          {% for r in existing_resumes %}
+          <div class="list-group-item d-flex justify-content-between align-items-center">
+            <div>
+              <div class="fw-semibold">{{ r.original_filename }}</div>
+              <small class="text-muted">{{ r.file_type }} &bull; {{ (r.file_size_bytes / 1024)|round(1) }} KB &bull; {{ r.uploaded_at.strftime('%d %b %Y %H:%M') }}</small>
+            </div>
+            <div class="d-flex gap-2">
+              <a href="{{ url_for('resume.results', resume_id=r.id) }}" class="btn btn-sm btn-outline-primary">View Results</a>
+              <form method="POST" action="{{ url_for('resume.delete', resume_id=r.id) }}" onsubmit="return confirm('Delete this resume permanently?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-center text-muted py-5">
+          <i class="bi bi-inbox fs-1"></i>
+          <p class="mt-2">You haven't uploaded any resume yet.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}User Profile | SkillGapAI{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Verified Candidate Profile</h3>
+    <p class="text-muted mb-0">Keep your qualification, date of birth, category, and verified skills accurate for private matching &amp; government eligibility checks.</p>
+  </div>
+  <a href="{{ url_for('resume.upload') }}" class="btn btn-outline-primary"><i class="bi bi-cloud-upload me-1"></i> Re-upload Resume</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card p-4">
+      <h5 class="fw-bold mb-3">Personal, Academic &amp; Eligibility Details</h5>
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="update_profile">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Full Name</label>
+            <input type="text" name="full_name" class="form-control" value="{{ current_user.full_name }}" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Phone Number</label>
+            <input type="text" name="phone" class="form-control" value="{{ profile.phone or '' }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Date of Birth (for Gov Age Check)</label>
+            <input type="date" name="date_of_birth" class="form-control" value="{{ profile.date_of_birth.strftime('%Y-%m-%d') if profile.date_of_birth else '' }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Category</label>
+            <select name="category" class="form-select">
+              {% for cat in ['General', 'OBC', 'BC', 'MBC', 'SC', 'ST', 'EWS', 'PwD'] %}
+                <option value="{{ cat }}" {{ 'selected' if profile.category == cat }}>{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Location</label>
+            <input type="text" name="location" class="form-control" value="{{ profile.location or '' }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Highest Qualification</label>
+            <input list="qualList" name="highest_qualification" class="form-control" value="{{ profile.highest_qualification or '' }}" placeholder="e.g., M.Sc Computer Science">
+            <datalist id="qualList">
+              {% for q in qualifications %}<option value="{{ q.name }}">{% endfor %}
+            </datalist>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Specialization</label>
+            <input type="text" name="specialization" class="form-control" value="{{ profile.specialization or '' }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">College / University</label>
+            <input type="text" name="college_university" class="form-control" value="{{ profile.college_university or '' }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Graduation Year</label>
+            <input type="number" name="graduation_year" class="form-control" value="{{ profile.graduation_year or '' }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Experience (Years)</label>
+            <input type="number" step="0.5" min="0" name="total_experience_years" class="form-control" value="{{ profile.total_experience_years }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Preferred Sector</label>
+            <select name="preferred_job_sector" class="form-select">
+              {% for s in ['Both', 'Private', 'Government'] %}
+                <option value="{{ s }}" {{ 'selected' if profile.preferred_job_sector == s }}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Career Interests</label>
+            <input type="text" name="career_interests" class="form-control" value="{{ profile.career_interests or '' }}" placeholder="e.g., Data Science, Backend">
+          </div>
+          <div class="col-12">
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="checkbox" name="has_educational_certificates" id="eduCert" {{ 'checked' if profile.has_educational_certificates }}>
+              <label class="form-check-label" for="eduCert">I hold required educational marksheets &amp; degree certificates</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="checkbox" name="has_community_certificate" id="commCert" {{ 'checked' if profile.has_community_certificate }}>
+              <label class="form-check-label" for="commCert">I hold valid community/reservation certificate (if applicable)</label>
+            </div>
+          </div>
+          <div class="col-12">
+            <label class="form-label">Profile Summary</label>
+            <textarea name="summary" rows="2" class="form-control">{{ profile.summary or '' }}</textarea>
+          </div>
+          <div class="col-12">
+            <button type="submit" class="btn btn-primary px-4">Save Verified Profile</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card p-4 mb-4">
+      <h5 class="fw-bold mb-3">Verified Skills ({{ current_user.user_skills|length }})</h5>
+      <div class="mb-3">
+        {% for us in current_user.user_skills %}
+          <form method="POST" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="remove_skill">
+            <input type="hidden" name="user_skill_id" value="{{ us.id }}">
+            <span class="skill-pill skill-neutral">
+              {{ us.skill.name }} <small class="text-muted">({{ us.proficiency }})</small>
+              <button type="submit" class="btn-close btn-close-sm ms-1" style="font-size:0.6rem;" title="Remove"></button>
+            </span>
+          </form>
+        {% else %}
+          <p class="text-muted small">No skills added yet.</p>
+        {% endfor %}
+      </div>
+      <form method="POST" class="row g-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_skill">
+        <div class="col-6">
+          <select name="skill_id" class="form-select form-select-sm" required>
+            <option value="">Select skill...</option>
+            {% for sk in all_skills %}<option value="{{ sk.id }}">{{ sk.name }} ({{ sk.category }})</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-4">
+          <select name="proficiency" class="form-select form-select-sm">
+            <option>Beginner</option>
+            <option selected>Intermediate</option>
+            <option>Advanced</option>
+          </select>
+        </div>
+        <div class="col-2">
+          <button type="submit" class="btn btn-sm btn-primary w-100">Add</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card p-4 mb-4">
+      <h6 class="fw-bold mb-2">Projects ({{ current_user.projects|length }})</h6>
+      <ul class="small ps-3 mb-3">
+        {% for p in current_user.projects %}
+          <li><strong>{{ p.title }}</strong> {% if p.technologies %}<span class="text-muted">({{ p.technologies }})</span>{% endif %}</li>
+        {% else %}
+          <li class="text-muted">No projects added yet.</li>
+        {% endfor %}
+      </ul>
+      <form method="POST" class="row g-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_project">
+        <div class="col-12"><input type="text" name="title" class="form-control form-control-sm" placeholder="Project Title" required></div>
+        <div class="col-8"><input type="text" name="technologies" class="form-control form-control-sm" placeholder="Technologies used"></div>
+        <div class="col-4"><button class="btn btn-sm btn-outline-primary w-100" type="submit">Add Project</button></div>
+      </form>
+    </div>
+
+    <div class="card p-4">
+      <h6 class="fw-bold mb-2">Certifications ({{ current_user.certifications|length }})</h6>
+      <ul class="small ps-3 mb-3">
+        {% for c in current_user.certifications %}
+          <li><strong>{{ c.title }}</strong> {% if c.issuer %}<span class="text-muted">— {{ c.issuer }}</span>{% endif %}</li>
+        {% else %}
+          <li class="text-muted">No certifications added yet.</li>
+        {% endfor %}
+      </ul>
+      <form method="POST" class="row g-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_certification">
+        <div class="col-7"><input type="text" name="title" class="form-control form-control-sm" placeholder="Certification Name" required></div>
+        <div class="col-5"><input type="text" name="issuer" class="form-control form-control-sm" placeholder="Issuer"></div>
+        <div class="col-12"><button class="btn btn-sm btn-outline-primary w-100" type="submit">Add Certification</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

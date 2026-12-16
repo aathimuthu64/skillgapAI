@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}User Reports | SkillGapAI{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold mb-1">Analysis Reports &amp; PDF Export</h3>
+    <p class="text-muted mb-0">Download a comprehensive ReportLab PDF report or review previous skill gap and eligibility evaluations.</p>
+  </div>
+  <a href="{{ url_for('user.download_pdf_report') }}" class="btn btn-primary btn-lg">
+    <i class="bi bi-file-earmark-pdf me-2"></i>Download Full PDF Report
+  </a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card p-4 h-100">
+      <h5 class="fw-bold text-primary mb-3">Previous Skill Gap Reports</h5>
+      {% for r in gap_reports %}
+      <div class="border-bottom pb-3 mb-3">
+        <div class="d-flex justify-content-between">
+          <strong>{{ r.job_title_snapshot }}</strong>
+          <span class="badge bg-primary">{{ r.skill_match_percentage }}% Match</span>
+        </div>
+        <small class="text-muted">Analyzed on {{ r.created_at.strftime('%d %b %Y %H:%M') }} ({{ r.job_sector|title }})</small>
+        <div class="mt-2 small">
+          <span class="text-success">Matched:</span> {{ r.get_matched_skills()|join(', ') or 'None' }}<br>
+          <span class="text-danger">Missing:</span> {{ r.get_missing_skills()|join(', ') or 'None' }}
+        </div>
+      </div>
+      {% else %}
+      <p class="text-muted">No skill gap reports generated yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card p-4 h-100">
+      <h5 class="fw-bold text-primary mb-3">Previous Government Eligibility Reports</h5>
+      {% for er in eligibility_reports %}
+      <div class="border-bottom pb-3 mb-3">
+        <div class="d-flex justify-content-between">
+          <strong>{{ er.government_job.post_name if er.government_job else 'Gov Post' }}</strong>
+          <span class="badge bg-{{ 'success' if er.status in ['Eligible', 'Potentially Eligible'] else ('danger' if er.status == 'Not Eligible' else ('secondary' if er.status == 'Needs More Information' else 'warning text-dark')) }}">{{ er.status }}</span>
+        </div>
+        <small class="text-muted">Checked on {{ er.checked_at.strftime('%d %b %Y %H:%M') }} &bull; {{ er.government_job.notification_number if er.government_job }}</small>
+        <p class="small text-muted mt-1 mb-0">{{ er.summary_explanation }}</p>
+      </div>
+      {% else %}
+      <p class="text-muted">No government eligibility checks run yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

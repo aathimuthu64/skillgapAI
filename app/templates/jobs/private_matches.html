@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Private Job Matching Results | SkillGapAI{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h3 class="fw-bold mb-1">One Resume &ndash; Multiple Job Matching Results</h3>
+    <p class="text-muted mb-0">
+      Weighted Scoring: Education {{ weights.education }}% &bull; Languages {{ weights.programming_languages }}% &bull; Technical Skills {{ weights.technical_skills }}% &bull; Projects/Exp {{ weights.projects_experience }}% &bull; Certifications {{ weights.certifications }}%.
+    </p>
+  </div>
+  <a href="{{ url_for('jobs.compare_jobs') }}" class="btn btn-outline-primary"><i class="bi bi-layout-split me-1"></i> Compare Jobs</a>
+</div>
+
+<div class="alert alert-light border small mb-4">
+  <i class="bi bi-info-circle text-primary me-1"></i>
+  <strong>Match Rating Scale:</strong> 80–100 Strong Match &bull; 60–79 Partial Match &bull; Below 60 Low Match. Mandatory qualifications and experience criteria are enforced separately.
+</div>
+
+{% for item in results %}
+{% set job = item.job %}
+{% set res = item.res %}
+<div class="card p-4 mb-3">
+  <div class="row align-items-center g-3">
+    <div class="col-md-2 text-center">
+      <div class="score-ring mx-auto border border-3 border-{{ 'success' if res.match_category == 'Strong Match' else ('warning' if res.match_category == 'Partial Match' else 'danger') }} text-{{ 'success' if res.match_category == 'Strong Match' else ('warning' if res.match_category == 'Partial Match' else 'danger') }}">
+        {{ res.match_score }}%
+      </div>
+      <div class="mt-2">
+        <span class="badge bg-{{ 'success' if res.match_category == 'Strong Match' else ('warning text-dark' if res.match_category == 'Partial Match' else 'danger') }}">{{ res.match_category }}</span>
+      </div>
+      <div class="small text-muted mt-1">TF-IDF: {{ res.tfidf_similarity }}%</div>
+    </div>
+
+    <div class="col-md-7">
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <h5 class="fw-bold mb-0"><a href="{{ url_for('jobs.private_detail', job_id=job.id) }}" class="text-decoration-none">{{ job.title }}</a></h5>
+        <span class="badge bg-success-subtle text-success border border-success-subtle">OPEN</span>
+        {% if not res.mandatory_qualified %}<span class="badge bg-danger">Mandatory Requirement Gap</span>{% endif %}
+      </div>
+      <div class="small text-muted mb-2">{{ job.company.name }} &bull; {{ job.location }} &bull; {{ job.salary_display }} &bull; Req Qual: {{ job.required_qualification }}</div>
+      <p class="small mb-2"><strong>Why this result:</strong> {{ res.reason }}</p>
+      <div class="small">
+        <span class="fw-semibold text-success">Matched:</span>
+        {% for s in res.matched_skills %}<span class="skill-pill skill-matched">{{ s }}</span>{% else %}<span class="text-muted">None</span>{% endfor %}
+      </div>
+      <div class="small mt-1">
+        <span class="fw-semibold text-danger">Missing:</span>
+        {% for s in res.missing_skills %}<span class="skill-pill skill-missing">{{ s }}</span>{% else %}<span class="text-success">None!</span>{% endfor %}
+      </div>
+    </div>
+
+    <div class="col-md-3 text-md-end">
+      <div class="small text-muted mb-2 text-start bg-light p-2 rounded">
+        Edu: {{ res.breakdown.education.score }}/{{ res.breakdown.education.max }}<br>
+        Lang: {{ res.breakdown.programming_languages.score }}/{{ res.breakdown.programming_languages.max }}<br>
+        Tech: {{ res.breakdown.technical_skills.score }}/{{ res.breakdown.technical_skills.max }}<br>
+        Exp/Proj: {{ res.breakdown.projects_experience.score }}/{{ res.breakdown.projects_experience.max }}<br>
+        Certs: {{ res.breakdown.certifications.score }}/{{ res.breakdown.certifications.max }}
+      </div>
+      <a href="{{ url_for('jobs.skill_gap', sector='private', job_id=job.id) }}" class="btn btn-sm btn-primary w-100 mb-1">Skill Gap &amp; What-If</a>
+      <a href="{{ job.application_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary w-100">Apply Link</a>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

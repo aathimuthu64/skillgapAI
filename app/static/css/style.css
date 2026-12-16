@@ -1,0 +1,194 @@
+:root {
+  --brand-primary: #0d47a1;
+  --brand-secondary: #1976d2;
+  --brand-accent: #00acc1;
+  --brand-soft: #e8f1fd;
+  --surface-bg: #f4f7fb;
+  --card-border: #dce6f5;
+  --text-dark: #1e293b;
+}
+
+body {
+  background-color: var(--surface-bg);
+  color: var(--text-dark);
+  font-family: "Inter", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.navbar-brand-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #1976d2, #0d47a1);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+}
+
+.top-navbar {
+  background: #ffffff;
+  border-bottom: 1px solid var(--card-border);
+  box-shadow: 0 2px 10px rgba(13, 71, 161, 0.05);
+}
+
+.hero-section {
+  background: linear-gradient(135deg, #0d47a1 0%, #1565c0 55%, #1e88e5 100%);
+  color: #ffffff;
+  border-radius: 0 0 28px 28px;
+}
+
+.app-wrapper {
+  display: flex;
+  flex: 1;
+}
+
+.sidebar {
+  width: 260px;
+  background: #ffffff;
+  border-right: 1px solid var(--card-border);
+  min-height: calc(100vh - 64px);
+  padding: 1.25rem 0.9rem;
+  flex-shrink: 0;
+}
+
+.sidebar-heading {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  padding: 0.75rem 0.75rem 0.35rem;
+}
+
+.sidebar .nav-link,
+.sidebar-nav .nav-link {
+  color: #334155;
+  border-radius: 10px;
+  padding: 0.58rem 0.85rem;
+  font-weight: 500;
+  font-size: 0.92rem;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 2px;
+  transition: all 0.15s ease;
+}
+
+.sidebar .nav-link:hover,
+.sidebar-nav .nav-link:hover {
+  background-color: var(--brand-soft);
+  color: var(--brand-primary);
+}
+
+.sidebar .nav-link.active,
+.sidebar-nav .nav-link.active {
+  background: linear-gradient(135deg, #1565c0, #0d47a1);
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(13, 71, 161, 0.22);
+}
+
+.main-content {
+  flex: 1;
+  padding: 1.75rem;
+  min-width: 0;
+}
+
+.card {
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.03);
+}
+
+.card-header {
+  background-color: #ffffff;
+  border-bottom: 1px solid var(--card-border);
+  font-weight: 600;
+  border-radius: 14px 14px 0 0 !important;
+}
+
+.stat-card {
+  border-left: 4px solid var(--brand-secondary);
+  transition: transform 0.15s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+}
+
+.stat-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background-color: var(--brand-soft);
+  color: var(--brand-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+}
+
+.badge-demo {
+  background-color: #fff3cd;
+  color: #856404;
+  border: 1px solid #ffeeba;
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+
+.skill-pill {
+  display: inline-block;
+  padding: 0.3rem 0.68rem;
+  border-radius: 50px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  margin: 0.18rem;
+}
+
+.skill-matched {
+  background-color: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.skill-missing {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.skill-neutral {
+  background-color: var(--brand-soft);
+  color: var(--brand-primary);
+  border: 1px solid #bfdbfe;
+}
+
+.score-ring {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.footer-bar {
+  background: #ffffff;
+  border-top: 1px solid var(--card-border);
+  font-size: 0.86rem;
+  color: #64748b;
+}
+
+@media (max-width: 991.98px) {
+  .desktop-sidebar {
+    display: none;
+  }
+  .main-content {
+    padding: 1rem;
+  }
+}

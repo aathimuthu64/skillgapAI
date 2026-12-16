@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+{% block title %}Resume Analysis, Skill Verification &amp; Confidence | SkillGapAI{% endblock %}
+{% block content %}
+{% set conf = extracted.confidence %}
+{% set cf = conf.fields if conf else {} %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h3 class="fw-bold mb-1">Resume Analysis, Skill Verification &amp; Confidence</h3>
+    <p class="text-muted mb-0">
+      File: <strong>{{ resume.original_filename }}</strong> ({{ resume.file_type }})
+      {% if verified_state.reviewed_at %}
+        &bull; <span class="badge bg-success-subtle text-success border border-success-subtle">Reviewed {{ verified_state.reviewed_at[:10] }}</span>
+      {% endif %}
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('resume.upload') }}" class="btn btn-outline-primary"><i class="bi bi-cloud-upload me-1"></i> Upload Another</a>
+    <a href="{{ url_for('user.profile') }}" class="btn btn-outline-secondary"><i class="bi bi-person-badge me-1"></i> View Verified Profile</a>
+  </div>
+</div>
+
+<!-- CONFIDENCE OVERVIEW BAR -->
+{% if conf %}
+<div class="card p-3 mb-3 border-primary-subtle">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="fw-bold text-primary"><i class="bi bi-shield-check me-1"></i>Extraction Confidence Summary:</span>
+      <span class="badge bg-success px-2 py-1">High Confidence: {{ conf.summary_counts.high }}</span>
+      <span class="badge bg-warning text-dark px-2 py-1">Medium Confidence: {{ conf.summary_counts.medium }}</span>
+      <span class="badge bg-danger px-2 py-1">Low Confidence: {{ conf.summary_counts.low }}</span>
+    </div>
+    <small class="text-muted" title="{{ conf.methodology }}"><i class="bi bi-info-circle me-1"></i>Estimates based on text clarity, section headings, pattern reliability &amp; evidence (not guaranteed accuracy).</small>
+  </div>
+</div>
+{% endif %}
+
+<!-- REVIEW REQUIRED PANEL -->
+{% if conf and conf.review_required %}
+<div class="card border-danger-subtle mb-4" id="reviewRequiredCard">
+  <div class="card-header bg-danger-subtle text-danger-emphasis py-2 d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-exclamation-triangle-fill me-2"></i><strong>Review Required</strong> ({{ conf.review_required|length }} item(s) need your attention)</span>
+    <span class="small">Uncertain or certificate-only items are never auto-verified</span>
+  </div>
+  <div class="card-body p-3">
+    <div class="row g-2">
+      {% for item in conf.review_required %}
+      <div class="col-md-6">
+        <div class="border border-{{ item.color }}-subtle rounded p-2 bg-light small h-100">
+          <div class="d-flex justify-content-between align-items-start gap-1 mb-1">
+            <strong>{{ item.name }}</strong>
+            <span class="badge bg-{{ item.color }} {{ 'text-dark' if item.color == 'warning' }}">{{ item.level }}</span>
+          </div>
+          <div><strong>Extracted:</strong> {{ item.value }}</div>
+          <div class="text-muted"><strong>Evidence:</strong> {{ item.source_text }}</div>
+          <div class="text-muted mt-1"><em>{{ item.reason }}</em></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<form method="POST" id="verificationForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <!-- STEP 4: INTERACTIVE SKILL VERIFICATION TABLE -->
+  <div class="card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h5 class="fw-bold text-primary mb-1"><i class="bi bi-check2-square me-2"></i>Skill Classification &amp; Verification</h5>
+        <p class="small text-muted mb-0">
+          Only <strong>Verified</strong> skills are saved to your active job-matching profile. Certificate-only &amp; inferred items start as <em>Pending Verification</em>.
+        </p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-outline-success" onclick="approveHighConfidenceSkills()">
+          <i class="bi bi-check-all me-1"></i>Approve High-Confidence Direct Skills
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deduplicateSkillRows()">
+          <i class="bi bi-layers me-1"></i>Remove Duplicates
+        </button>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-sm table-bordered align-middle small" id="skillVerificationTable">
+        <thead class="table-light">
+          <tr>
+            <th style="width: 17%;">Skill Name (Editable)</th>
+            <th style="width: 16%;">Category</th>
+            <th style="width: 17%;">Source</th>
+            <th style="width: 24%;">Supporting Evidence</th>
+            <th style="width: 10%;">Confidence</th>
+            <th style="width: 12%;">Status</th>
+            <th style="width: 4%;">Del</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sk in skill_review_list %}
+          <tr class="skill-row {{ 'table-danger' if sk.confidence == 'Low Confidence' else ('table-warning' if sk.confidence == 'Medium Confidence' else '') }}">
+            <td>
+              <input type="hidden" name="skill_original[]" value="{{ sk.original }}">
+              <input type="text" name="skill_name[]" class="form-control form-control-sm skill-name-input" value="{{ sk.normalized }}" required>
+            </td>
+            <td>
+              <select name="skill_category[]" class="form-select form-select-sm">
+                {% for cat in skill_categories %}
+                  <option value="{{ cat }}" {{ 'selected' if sk.category == cat }}>{{ cat }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <input type="hidden" name="skill_source[]" value="{{ sk.source }}">
+              <span class="badge bg-light text-dark border text-wrap text-start">{{ sk.source }}</span>
+            </td>
+            <td>
+              <input type="hidden" name="skill_evidence[]" value="{{ sk.evidence }}">
+              <span class="text-muted">{{ sk.evidence }}</span>
+            </td>
+            <td>
+              <input type="hidden" name="skill_confidence[]" value="{{ sk.confidence }}" class="skill-conf-val">
+              <span class="badge bg-{{ 'success' if sk.confidence == 'High Confidence' else ('warning text-dark' if sk.confidence == 'Medium Confidence' else 'danger') }}">
+                {{ sk.confidence.replace(' Confidence', '') }}
+              </span>
+            </td>
+            <td>
+              <select name="skill_status[]" class="form-select form-select-sm skill-status-select">
+                {% for st in ['Verified', 'Pending Verification', 'Rejected'] %}
+                  <option value="{{ st }}" {{ 'selected' if sk.status == st }}>{{ st }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td class="text-center">
+              <input class="form-check-input" type="checkbox" name="skill_delete_idx" value="{{ loop.index0 }}" title="Delete row">
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-muted text-center py-3">No skills extracted automatically. Use "Add Missing Skill" below.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="row g-2 align-items-end mt-2 bg-light p-3 rounded border">
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold mb-1">Add Missing Skill(s) (comma-separated)</label>
+        <input type="text" name="new_skill_name" list="dbSkillsDatalist" class="form-control form-control-sm" placeholder="e.g., Flask, SQL, Tally, Digital Marketing">
+        <datalist id="dbSkillsDatalist">
+          {% for dbs in all_db_skills %}<option value="{{ dbs.name }}">{% endfor %}
+        </datalist>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold mb-1">Category for Added Skill</label>
+        <select name="new_skill_category" class="form-select form-select-sm">
+          {% for cat in skill_categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <div class="form-check mb-1">
+          <input class="form-check-input" type="checkbox" name="replace_skills" value="1" id="replaceSkills" checked>
+          <label class="form-check-label small" for="replaceSkills">Sync verified list</label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 5: FIELD-LEVEL CONFIDENCE & EDITABLE PROFILE SECTIONS -->
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <!-- Personal Details & Field-Level Confidence -->
+      <div class="card p-4 mb-3">
+        <h5 class="fw-bold text-primary mb-3"><i class="bi bi-person-vcard me-2"></i>Personal Details &amp; Contact</h5>
+        <div class="row g-2">
+          {% for fname, input_name, val, itype in [
+            ('Full Name', 'full_name', extracted.full_name or current_user.full_name, 'text'),
+            ('Email', '_email_readonly', extracted.email or current_user.email, 'text'),
+            ('Phone Number', 'phone', extracted.phone or '', 'text'),
+            ('Date of Birth', 'date_of_birth', extracted.date_of_birth or '', 'date')
+          ] %}
+          {% set fa = cf.get(fname) %}
+          <div class="col-md-6">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label small fw-semibold mb-0">{{ fname }}</label>
+              {% if fa %}
+                <span class="badge bg-{{ fa.color }} {{ 'text-dark' if fa.color == 'warning' }}" title="{{ fa.explanation }}">
+                  {{ fa.level }} ({{ fa.score }}%)
+                </span>
+              {% endif %}
+            </div>
+            <input type="{{ itype }}" name="{{ input_name }}" class="form-control form-control-sm {{ 'border-danger' if fa and fa.needs_review }}"
+                   value="{{ val }}" {{ 'readonly' if input_name == '_email_readonly' }}>
+            {% if fa and fa.needs_review %}
+              <div class="d-flex gap-2 mt-1 small">
+                <span class="text-danger">Review:</span>
+                <label class="form-check-label"><input type="radio" name="field_decision_{{ fname }}" value="approve" checked> Approve</label>
+                <label class="form-check-label"><input type="radio" name="field_decision_{{ fname }}" value="reject"> Reject</label>
+              </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">LinkedIn Profile</label>
+            <input type="text" name="linkedin_profile" class="form-control form-control-sm" value="{{ extracted.linkedin_profile or '' }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">GitHub Profile</label>
+            <input type="text" name="github_profile" class="form-control form-control-sm" value="{{ extracted.github_profile or '' }}">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Address</label>
+            <input type="text" name="address" class="form-control form-control-sm" value="{{ extracted.address or '' }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Current Location</label>
+            <input type="text" name="location" class="form-control form-control-sm" value="{{ extracted.current_location or (current_user.profile.location if current_user.profile else '') }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Category (for Eligibility)</label>
+            <select name="category" class="form-select form-select-sm">
+              {% for cat in ['General', 'OBC', 'BC', 'MBC', 'SC', 'ST', 'EWS', 'PwD'] %}
+                <option value="{{ cat }}" {{ 'selected' if current_user.profile and current_user.profile.category == cat }}>{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Education -->
+      {% set ed_fa = cf.get('Education') %}
+      <div class="card p-4 mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="fw-bold text-primary mb-0"><i class="bi bi-mortarboard me-2"></i>Education</h5>
+          {% if ed_fa %}<span class="badge bg-{{ ed_fa.color }} {{ 'text-dark' if ed_fa.color == 'warning' }}">{{ ed_fa.level }} ({{ ed_fa.score }}%)</span>{% endif %}
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Primary Qualification</label>
+            <input type="text" name="highest_qualification" class="form-control form-control-sm" value="{{ extracted.highest_completed_qualification or extracted.highest_qualification or '' }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Institution</label>
+            <input type="text" name="college_university" class="form-control form-control-sm" value="{{ extracted.college_university or '' }}">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold">Year</label>
+            <input type="number" name="graduation_year" class="form-control form-control-sm" value="{{ extracted.graduation_year or '' }}">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">All Qualifications (Degree | Institution | Start-End | Score | Status)</label>
+            <textarea name="education_lines" rows="3" class="form-control form-control-sm">{% for ed in extracted.educational_qualifications %}{{ ed.degree }} | {{ ed.institution or '' }} | {{ ed.start_year or '' }}-{{ ed.end_year or '' }} | {{ ed.percentage_or_cgpa or '' }} | {{ ed.status }}{% if not loop.last %}{{ '\n' }}{% endif %}{% endfor %}</textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <!-- Projects & Certifications -->
+      <div class="card p-4 mb-3">
+        {% set pr_fa = cf.get('Projects') %}
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <label class="form-label fw-bold text-primary mb-0"><i class="bi bi-kanban me-1"></i>Projects (Title | Type | Tech | Description)</label>
+          {% if pr_fa %}<span class="badge bg-{{ pr_fa.color }} {{ 'text-dark' if pr_fa.color == 'warning' }}">{{ pr_fa.level }} ({{ pr_fa.score }}%)</span>{% endif %}
+        </div>
+        <textarea name="projects_text" rows="2" class="form-control form-control-sm mb-3">{% for p in extracted.projects %}{{ p.title }} | {{ p.project_type or 'Academic' }} | {{ p.technologies|join(', ') }} | {{ p.description or '' }}{% if not loop.last %}{{ '\n' }}{% endif %}{% endfor %}</textarea>
+
+        {% set ce_fa = cf.get('Certifications') %}
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <label class="form-label fw-bold text-primary mb-0"><i class="bi bi-patch-check me-1"></i>Certifications &amp; Training (Name | Issuer | Type | Date)</label>
+          {% if ce_fa %}<span class="badge bg-{{ ce_fa.color }} {{ 'text-dark' if ce_fa.color == 'warning' }}">{{ ce_fa.level }} ({{ ce_fa.score }}%)</span>{% endif %}
+        </div>
+        <textarea name="certifications_text" rows="3" class="form-control form-control-sm mb-3">{% for c in extracted.certifications %}{{ c.name }} | {{ c.issuer or '' }} | {{ c.training_type or 'Certification' }} | {{ c.date_or_duration or '' }}{% if not loop.last %}{{ '\n' }}{% endif %}{% endfor %}</textarea>
+
+        {% set ex_fa = cf.get('Work Experience') %}
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <label class="form-label fw-bold text-primary mb-0"><i class="bi bi-briefcase me-1"></i>Work Experience</label>
+          {% if ex_fa %}<span class="badge bg-{{ ex_fa.color }} {{ 'text-dark' if ex_fa.color == 'warning' }}">{{ ex_fa.level }} ({{ ex_fa.score }}%)</span>{% endif %}
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-md-3">
+            <label class="form-label small mb-0">Years</label>
+            <input type="number" step="0.5" min="0" name="experience_years" class="form-control form-control-sm" value="{{ extracted.experience_years or 0 }}">
+          </div>
+          <div class="col-md-9">
+            <label class="form-label small mb-0">Roles (leave empty if fresher / not mentioned)</label>
+            <textarea name="experience_text" rows="2" class="form-control form-control-sm" placeholder="Not mentioned in resume">{% for e in extracted.work_experience %}{{ e.role_title }}{% if not loop.last %}{{ '\n' }}{% endif %}{% endfor %}</textarea>
+          </div>
+        </div>
+
+        {% set lg_fa = cf.get('Human Languages') %}
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <label class="form-label fw-bold text-primary mb-0"><i class="bi bi-translate me-1"></i>Human Languages (Comma-Separated)</label>
+          {% if lg_fa %}<span class="badge bg-{{ lg_fa.color }} {{ 'text-dark' if lg_fa.color == 'warning' }}">{{ lg_fa.level }} ({{ lg_fa.score }}%)</span>{% endif %}
+        </div>
+        <input type="text" name="languages_csv" class="form-control form-control-sm" value="{{ extracted.languages|join(', ') }}">
+      </div>
+
+      <!-- Field-Level Confidence Scorecard & Save Controls -->
+      <div class="card p-4 mb-3">
+        <h6 class="fw-bold text-primary mb-2">All 12 Field Confidence Estimates</h6>
+        <div class="d-flex flex-wrap gap-1 mb-3">
+          {% for fname, info in cf.items() %}
+            <span class="badge bg-{{ info.color }} {{ 'text-dark' if info.color == 'warning' }}" title="{{ info.explanation }}">
+              {{ fname }}: {{ info.level.replace(' Confidence', '') }} ({{ info.score }}%)
+            </span>
+          {% endfor %}
+        </div>
+
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="verifyConfirm" required>
+          <label class="form-check-label small fw-semibold" for="verifyConfirm">
+            I confirm that only approved skills and accurate profile details should be saved to my verified profile.
+          </label>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+          <button type="submit" name="save_action" value="save_stay" class="btn btn-outline-primary flex-fill">
+            <i class="bi bi-save me-1"></i>Save Verification State
+          </button>
+          <button type="submit" name="save_action" value="save_and_match" class="btn btn-primary flex-fill">
+            <i class="bi bi-check-circle me-1"></i>Save Verified Profile &rarr; View Job Matches
+          </button>
+        </div>
+      </div>
+
+      <!-- Immutable Original Extracted Snapshot -->
+      <div class="card p-3">
+        <details>
+          <summary class="fw-bold small text-muted">View Immutable Original Extracted Snapshot &amp; Text</summary>
+          <div class="small text-muted mt-2">
+            <strong>Original Name:</strong> {{ extracted.full_name or '—' }} &bull;
+            <strong>Original Skills:</strong> {{ extracted.all_skills|join(', ') or '—' }}
+          </div>
+          <pre class="bg-light p-2 rounded small mt-2 mb-0" style="max-height: 200px; overflow-y: auto; white-space: pre-wrap;">{{ resume.extracted_text[:2500] }}</pre>
+        </details>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function approveHighConfidenceSkills() {
+  document.querySelectorAll("#skillVerificationTable tbody tr.skill-row").forEach(function (row) {
+    const conf = row.querySelector(".skill-conf-val")?.value || "";
+    const statusSel = row.querySelector(".skill-status-select");
+    if (statusSel && conf === "High Confidence") {
+      statusSel.value = "Verified";
+    }
+  });
+}
+
+function deduplicateSkillRows() {
+  const seen = new Set();
+  document.querySelectorAll("#skillVerificationTable tbody tr.skill-row").forEach(function (row) {
+    const nameInput = row.querySelector(".skill-name-input");
+    const delBox = row.querySelector('input[name="skill_delete_idx"]');
+    if (!nameInput || !delBox) return;
+    const key = nameInput.value.trim().toLowerCase();
+    if (!key || seen.has(key)) {
+      delBox.checked = true;
+      row.classList.add("opacity-50");
+    } else {
+      seen.add(key);
+    }
+  });
+}
+</script>
+{% endblock %}

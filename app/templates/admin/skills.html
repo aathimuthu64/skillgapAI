@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Manage Skills &amp; Qualifications | Admin{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-1">Manage Skills, Synonyms &amp; Qualifications</h3>
+<p class="text-muted mb-4">Maintain canonical NLP skill names, extraction synonyms (e.g., JS &rarr; JavaScript), and academic qualification ranks.</p>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-4">
+    <div class="card p-4 mb-4">
+      <h6 class="fw-bold text-primary mb-3">Add Canonical Skill</h6>
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_skill">
+        <div class="mb-2"><input type="text" name="name" class="form-control form-control-sm" placeholder="Skill Name (e.g., FastAPI)" required></div>
+        <div class="mb-2">
+          <select name="category" class="form-select form-select-sm">
+            <option>Programming Language</option><option>Framework</option><option>Database</option><option selected>Technical Skill</option><option>Tool</option>
+          </select>
+        </div>
+        <div class="mb-3"><input type="text" name="description" class="form-control form-control-sm" placeholder="Short description"></div>
+        <button class="btn btn-primary btn-sm w-100" type="submit">Add Skill</button>
+      </form>
+    </div>
+
+    <div class="card p-4 mb-4">
+      <h6 class="fw-bold text-primary mb-3">Add Skill Synonym</h6>
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_synonym">
+        <div class="mb-2">
+          <select name="skill_id" class="form-select form-select-sm" required>
+            {% for sk in skills %}<option value="{{ sk.id }}">{{ sk.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="mb-3"><input type="text" name="synonym" class="form-control form-control-sm" placeholder="Alias (e.g., Structured Query Language)" required></div>
+        <button class="btn btn-outline-primary btn-sm w-100" type="submit">Map Synonym</button>
+      </form>
+    </div>
+
+    <div class="card p-4">
+      <h6 class="fw-bold text-primary mb-3">Add Qualification</h6>
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_qualification">
+        <div class="mb-2"><input type="text" name="qual_name" class="form-control form-control-sm" placeholder="e.g., M.Sc Data Science" required></div>
+        <div class="mb-2"><input type="number" name="level_rank" class="form-control form-control-sm" value="4" min="1" max="5"></div>
+        <div class="mb-3"><input type="text" name="qual_category" class="form-control form-control-sm" value="Postgraduate"></div>
+        <button class="btn btn-outline-primary btn-sm w-100" type="submit">Add Qualification</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card p-3 mb-4">
+      <h6 class="fw-bold mb-3">Skills Dictionary ({{ skills|length }})</h6>
+      <div class="table-responsive" style="max-height: 440px; overflow-y: auto;">
+        <table class="table table-sm align-middle small">
+          <thead class="table-light"><tr><th>Skill</th><th>Category</th><th>Mapped Synonyms</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for sk in skills %}
+            <tr>
+              <td class="fw-semibold">{{ sk.name }}</td>
+              <td>{{ sk.category }}</td>
+              <td>{% for syn in sk.synonyms %}<span class="badge bg-light text-dark border me-1">{{ syn.synonym }}</span>{% else %}<span class="text-muted">None</span>{% endfor %}</td>
+              <td>
+                <form method="POST" onsubmit="return confirm('Delete skill?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="delete_skill">
+                  <input type="hidden" name="skill_id" value="{{ sk.id }}">
+                  <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card p-3">
+      <h6 class="fw-bold mb-2">Qualifications Master ({{ qualifications|length }})</h6>
+      <div class="d-flex flex-wrap gap-2">
+        {% for q in qualifications %}
+          <span class="skill-pill skill-neutral">{{ q.name }} (Rank {{ q.level_rank }})</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

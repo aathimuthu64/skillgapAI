@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% set hide_sidebar = true %}
+{% block title %}Features | SkillGapAI{% endblock %}
+{% block public_content %}
+<div class="container py-5">
+  <div class="text-center mb-5">
+    <h2 class="fw-bold text-primary">Core &amp; Unique Platform Features</h2>
+    <p class="text-muted">Engineered for transparent, explainable, and actionable career guidance.</p>
+  </div>
+  <div class="row g-4">
+    {% set feature_list = [
+      ("One Resume – Multiple Job Matching", "bi-layers", "Upload your resume once and automatically score your compatibility across all active private-sector vacancies."),
+      ("Explainable Eligibility Report", "bi-shield-check", "Every private match and government rule displays exact matched criteria, missing requirements, and official source citations."),
+      ("What-If Skill Improvement Simulator", "bi-sliders", "Simulate learning missing skills to preview score improvements without altering your verified profile until you confirm."),
+      ("Deterministic Government Checker", "bi-bank2", "Zero-AI-hallucination Python rule engine checking qualification, age on cutoff date, category relaxation, and required certificates."),
+      ("Side-by-Side Job Comparison", "bi-layout-three-columns", "Compare up to 3 private roles simultaneously across salary, experience, qualification, match score, and skill gaps."),
+      ("Career Progress Tracker &amp; PDF Export", "bi-file-earmark-pdf", "Track skill match growth over time with Chart.js graphs and download formatted ReportLab PDF reports.")
+    ] %}
+    {% for title, icon, desc in feature_list %}
+    <div class="col-md-6 col-lg-4">
+      <div class="card h-100 p-4">
+        <div class="stat-icon mb-3"><i class="bi {{ icon }}"></i></div>
+        <h5 class="fw-bold">{{ title|safe }}</h5>
+        <p class="text-muted mb-0">{{ desc }}</p>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Official Gov Sources &amp; Sync | Admin{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h3 class="fw-bold mb-1">Official Recruitment Authorities &amp; Sync Engine</h3>
+    <p class="text-muted mb-0">Manage verified official sources (UPSC, SSC, RRB, IBPS, TNPSC, PSUs), inspect adapter logs, and run lifecycle archiving.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="run_lifecycle">
+      <button type="submit" class="btn btn-sm btn-outline-warning"><i class="bi bi-arrow-repeat me-1"></i> Run Lifecycle &amp; Archive</button>
+    </form>
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="sync_all">
+      <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-cloud-download me-1"></i> Sync All Official Sources</button>
+    </form>
+  </div>
+</div>
+
+{% if pending_reviews %}
+<div class="card p-3 mb-4 border-warning">
+  <h5 class="fw-bold text-warning-emphasis mb-2"><i class="bi bi-exclamation-diamond me-1"></i>Discovered / Conflicting Notices Pending Review ({{ pending_reviews|length }})</h5>
+  <p class="small text-muted mb-2">Unverified records are hidden from candidates until approved after checking the official source.</p>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle small mb-0">
+      <thead class="table-light"><tr><th>Notification #</th><th>Title &amp; Source</th><th>Verification</th><th>Official Link</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for pj in pending_reviews %}
+        <tr>
+          <td><code>{{ pj.notification_number }}</code></td>
+          <td>{{ pj.recruitment_name }}<div class="text-muted">{{ pj.source }}</div></td>
+          <td><span class="badge bg-warning text-dark">{{ pj.verification_status }}</span></td>
+          <td><a href="{{ pj.official_notification_url }}" target="_blank" rel="noopener">Check Source &nearr;</a></td>
+          <td>
+            <div class="d-flex gap-1">
+              <form method="POST" action="{{ url_for('admin.government_jobs') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="approve_record">
+                <input type="hidden" name="job_id" value="{{ pj.id }}">
+                <button class="btn btn-sm btn-success" type="submit">Approve</button>
+              </form>
+              <form method="POST" action="{{ url_for('admin.government_jobs') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="reject_record">
+                <input type="hidden" name="job_id" value="{{ pj.id }}">
+                <button class="btn btn-sm btn-outline-danger" type="submit">Reject</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card p-3 mb-4">
+  <h5 class="fw-bold mb-3">Configured Official Recruitment Authorities ({{ sources|length }})</h5>
+  <div class="table-responsive">
+    <table class="table table-hover table-sm align-middle small">
+      <thead class="table-light"><tr><th>Code &amp; Organization</th><th>Type &amp; Adapter</th><th>Official Portal</th><th>Last Sync</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for s in sources %}
+        <tr>
+          <td><span class="badge bg-primary me-1">{{ s.short_code }}</span><strong>{{ s.organization_name }}</strong></td>
+          <td>{{ s.authority_type }} &bull; <code>{{ s.adapter_type }}</code></td>
+          <td><a href="{{ s.official_portal_url }}" target="_blank" rel="noopener">{{ s.official_portal_url }}</a></td>
+          <td>
+            <span class="badge bg-{{ 'success' if s.last_sync_status == 'Success' else ('secondary' if s.last_sync_status == 'Manual Only' else ('danger' if s.last_sync_status in ['Unavailable', 'Failed'] else 'info')) }}">{{ s.last_sync_status }}</span>
+            {% if s.last_synced_at %}<div class="text-muted">{{ s.last_synced_at.strftime('%d %b %Y %H:%M') }}</div>{% endif %}
+          </td>
+          <td>
+            <div class="d-flex gap-1">
+              <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="sync_source">
+                <input type="hidden" name="source_id" value="{{ s.id }}">
+                <button class="btn btn-sm btn-outline-primary" type="submit">Sync</button>
+              </form>
+              <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="toggle_source">
+                <input type="hidden" name="source_id" value="{{ s.id }}">
+                <button class="btn btn-sm btn-outline-secondary" type="submit">{{ 'Pause' if s.is_active else 'Enable' }}</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card p-3 h-100">
+      <h5 class="fw-bold text-primary mb-3">Add Official Recruitment Source</h5>
+      <form method="POST" class="row g-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_source">
+        <div class="col-md-8"><label class="form-label small">Organization Name</label><input type="text" name="organization_name" class="form-control form-control-sm" required></div>
+        <div class="col-md-4"><label class="form-label small">Short Code</label><input type="text" name="short_code" class="form-control form-control-sm" placeholder="KPSC" required></div>
+        <div class="col-md-6">
+          <label class="form-label small">Authority Type</label>
+          <select name="authority_type" class="form-select form-select-sm">
+            <option value="Central">Central</option><option value="State">State</option><option value="Banking">Banking</option>
+            <option value="Railway">Railway</option><option value="Police">Police</option><option value="University">University</option><option value="PSU">PSU</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small">Adapter Type</label>
+          <select name="adapter_type" class="form-select form-select-sm">
+            <option value="html_notices">Official HTML Notices</option><option value="structured_feed">Official API / RSS</option><option value="manual_verified">Verified Admin Entry</option>
+          </select>
+        </div>
+        <div class="col-12"><label class="form-label small">Official Portal URL</label><input type="url" name="official_portal_url" class="form-control form-control-sm" required></div>
+        <div class="col-12"><label class="form-label small">Notices / Feed URL (optional)</label><input type="url" name="feed_url" class="form-control form-control-sm"></div>
+        <div class="col-12"><button type="submit" class="btn btn-sm btn-primary w-100 mt-1">Register Official Source</button></div>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card p-3 h-100">
+      <h5 class="fw-bold mb-3">Synchronization &amp; Failure History</h5>
+      <div class="table-responsive" style="max-height:340px; overflow-y:auto;">
+        <table class="table table-sm small mb-0">
+          <thead class="table-light"><tr><th>Time</th><th>Source</th><th>Status</th><th>Disc / Upd / Arch</th><th>Details</th></tr></thead>
+          <tbody>
+            {% for log in sync_logs %}
+            <tr>
+              <td>{{ log.started_at.strftime('%d %b %H:%M') }}</td>
+              <td>{{ log.source_org.short_code if log.source_org else 'Lifecycle' }} <span class="text-muted">({{ log.trigger_type }})</span></td>
+              <td><span class="badge bg-{{ 'success' if log.status == 'Success' else ('warning text-dark' if log.status == 'Partial' else 'danger') }}">{{ log.status }}</span></td>
+              <td>{{ log.records_discovered }} / {{ log.records_updated }} / {{ log.records_archived }}</td>
+              <td class="text-muted">{{ log.details or '-' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No sync runs logged yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

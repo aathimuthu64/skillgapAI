@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% set hide_sidebar = true %}
+{% set full_bleed = true %}
+{% block title %}Home | AI Skill Gap Analyzer &amp; Job Eligibility System{% endblock %}
+{% block public_content %}
+<section class="hero-section py-5 mb-5">
+  <div class="container py-4">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-7">
+        <span class="badge bg-white text-primary fw-semibold px-3 py-2 mb-3">
+          <i class="bi bi-stars me-1"></i> Intelligent Career &amp; Job Eligibility Platform
+        </span>
+        <h1 class="display-5 fw-bold mb-3">
+          AI-Based Skill Gap Analyzer &amp; Job Eligibility Recommendation System
+        </h1>
+        <p class="lead opacity-90 mb-4">
+          Upload your PDF or DOCX resume once. Extract verified skills using NLP, compare against Private &amp; Government job opportunities, check deterministic eligibility, and follow an actionable learning roadmap.
+        </p>
+        <div class="d-flex flex-wrap gap-3">
+          {% if current_user.is_authenticated %}
+            <a href="{{ url_for('resume.upload') }}" class="btn btn-light btn-lg fw-semibold text-primary px-4">
+              <i class="bi bi-cloud-upload me-2"></i>Upload Resume
+            </a>
+            <a href="{{ url_for('user.dashboard') }}" class="btn btn-outline-light btn-lg px-4">Go to Dashboard</a>
+          {% else %}
+            <a href="{{ url_for('auth.register') }}" class="btn btn-light btn-lg fw-semibold text-primary px-4">
+              <i class="bi bi-person-plus me-2"></i>Get Started Free
+            </a>
+            <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-lg px-4">Login</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="card text-dark p-4 shadow-lg border-0">
+          <h5 class="fw-bold text-primary mb-3"><i class="bi bi-bar-chart-fill me-2"></i>Platform Live Snapshot</h5>
+          <div class="row g-3">
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="fs-3 fw-bold text-primary">{{ stats.private_jobs }}</div>
+                <div class="small text-muted">Active Private Roles</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="fs-3 fw-bold text-primary">{{ stats.government_jobs }}</div>
+                <div class="small text-muted">Government Openings</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="fs-3 fw-bold text-primary">{{ stats.companies }}</div>
+                <div class="small text-muted">Hiring Organizations</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="fs-3 fw-bold text-primary">{{ stats.skills }}</div>
+                <div class="small text-muted">Tracked Tech Skills</div>
+              </div>
+            </div>
+          </div>
+          <div class="alert alert-light border mt-3 mb-0 py-2 small text-primary">
+            <i class="bi bi-broadcast me-1"></i>Connected to live tech job feeds &amp; verified official recruitment portals.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="container pb-5">
+  <div class="row g-4 mb-5">
+    <div class="col-md-4">
+      <div class="card h-100 p-4 stat-card">
+        <div class="stat-icon mb-3"><i class="bi bi-file-earmark-person"></i></div>
+        <h5 class="fw-bold">NLP Resume Analyzer</h5>
+        <p class="text-muted mb-0">Extracts qualifications, programming languages, frameworks, databases, projects, and certifications from PDF/DOCX resumes with synonym normalization and manual verification.</p>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card h-100 p-4 stat-card">
+        <div class="stat-icon mb-3"><i class="bi bi-diagram-3"></i></div>
+        <h5 class="fw-bold">Dual Matching &amp; Rule Engines</h5>
+        <p class="text-muted mb-0">Weighted scoring + TF-IDF cosine similarity for private jobs, paired with a strict deterministic rule-based eligibility checker for government notifications.</p>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card h-100 p-4 stat-card">
+        <div class="stat-icon mb-3"><i class="bi bi-lightning-charge"></i></div>
+        <h5 class="fw-bold">What-If Simulator &amp; PDF Reports</h5>
+        <p class="text-muted mb-0">Test how learning a missing skill boosts your score before committing, compare jobs side-by-side, and export structured ReportLab PDF reports.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center py-3">
+          <span><i class="bi bi-briefcase text-primary me-2"></i>Latest Private Opportunities</span>
+          <a href="{{ url_for('jobs.private_list') }}" class="btn btn-sm btn-outline-primary">View All</a>
+        </div>
+        <div class="card-body">
+          {% for job in featured_private %}
+          <div class="border-bottom pb-3 mb-3">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <h6 class="fw-bold mb-1"><a href="{{ url_for('jobs.private_detail', job_id=job.id) }}" class="text-decoration-none">{{ job.title }}</a></h6>
+                <div class="small text-muted">{{ job.company.name }} &bull; {{ job.location }} &bull; {{ job.salary_display }}</div>
+              </div>
+              <span class="badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center py-3">
+          <span><i class="bi bi-bank text-primary me-2"></i>Featured Government Recruitments</span>
+          <a href="{{ url_for('jobs.government_list') }}" class="btn btn-sm btn-outline-primary">View All</a>
+        </div>
+        <div class="card-body">
+          {% for gj in featured_gov %}
+          <div class="border-bottom pb-3 mb-3">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <h6 class="fw-bold mb-1"><a href="{{ url_for('jobs.government_detail', job_id=gj.id) }}" class="text-decoration-none">{{ gj.post_name }}</a></h6>
+                <div class="small text-muted">{{ gj.department }} &bull; {{ gj.notification_number }}</div>
+              </div>
+              <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">OFFICIAL PORTAL</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

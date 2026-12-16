@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Manage Government Jobs | Admin{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h3 class="fw-bold mb-1">Manage Government Recruitments &amp; Lifecycle</h3>
+    <p class="text-muted mb-0">Verify discovered notifications, extract official PDF metadata, handle revisions, and configure deterministic rules.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('admin.gov_sources') }}" class="btn btn-outline-primary"><i class="bi bi-globe2 me-1"></i> Official Sources &amp; Sync</a>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#govJobModal"><i class="bi bi-plus-lg me-1"></i> Add Recruitment</button>
+  </div>
+</div>
+
+<div class="card p-3 mb-3">
+  <form method="POST" enctype="multipart/form-data" class="row g-2 align-items-center">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="parse_pdf">
+    <div class="col-md-4 small fw-semibold"><i class="bi bi-file-earmark-pdf text-danger me-1"></i>Extract Metadata from Official Notification PDF:</div>
+    <div class="col-md-5"><input type="file" name="notification_pdf" accept=".pdf" class="form-control form-control-sm" required></div>
+    <div class="col-md-3"><button type="submit" class="btn btn-sm btn-outline-dark w-100">Parse Official PDF</button></div>
+  </form>
+  {% if prefill %}
+  <div class="alert alert-info small mt-2 mb-0">
+    <strong>Extracted PDF Fields:</strong>
+    Notification #: <code>{{ prefill.get('notification_number') or 'Not detected' }}</code> &bull;
+    Vacancies: <code>{{ prefill.get('total_vacancies') or 'Not detected' }}</code> &bull;
+    Closing Date: <code>{{ prefill.get('application_last_date') or 'Not detected' }}</code> &bull;
+    Age: <code>{{ prefill.get('min_age') or '?' }} - {{ prefill.get('max_age') or '?' }}</code> &bull;
+    <button type="button" class="btn btn-sm btn-primary ms-2" data-bs-toggle="modal" data-bs-target="#govJobModal">Open Prefilled Add Modal</button>
+  </div>
+  {% endif %}
+</div>
+
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link {{ 'active fw-bold' if tab == 'all' }}" href="{{ url_for('admin.government_jobs', tab='all') }}">All Records</a></li>
+  <li class="nav-item"><a class="nav-link {{ 'active fw-bold' if tab == 'active' }}" href="{{ url_for('admin.government_jobs', tab='active') }}">Active Confirmed</a></li>
+  <li class="nav-item"><a class="nav-link {{ 'active fw-bold' if tab == 'pending' }}" href="{{ url_for('admin.government_jobs', tab='pending') }}">Pending / Conflicting ({{ pending_count }})</a></li>
+  <li class="nav-item"><a class="nav-link {{ 'active fw-bold' if tab == 'archived' }}" href="{{ url_for('admin.government_jobs', tab='archived') }}">Archived / Expired ({{ archived_count }})</a></li>
+</ul>
+
+<div class="card p-3 mb-4">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small">
+      <thead class="table-light">
+        <tr><th>Notification &amp; Source</th><th>Post &amp; Board</th><th>Dates &amp; Vacancies</th><th>Status &amp; Verification</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for g in jobs %}
+        <tr>
+          <td>
+            <code>{{ g.notification_number }}</code>
+            <div class="text-muted">{{ g.source }}</div>
+            {% if g.is_demo_data %}<span class="badge badge-demo">DEMO</span>{% endif %}
+          </td>
+          <td><strong>{{ g.post_name }}</strong><div class="text-muted">{{ g.recruitment_board or g.department }}</div></td>
+          <td>
+            <div>Close: {{ g.application_last_date.strftime('%d %b %Y') }}</div>
+            <div class="text-muted">Exam: {{ g.exam_date.strftime('%d %b %Y') if g.exam_date else 'Not Specified' }} | Vac: {{ g.total_vacancies or 'N/S' }}</div>
+          </td>
+          <td>
+            <span class="badge bg-{{ 'secondary' if g.is_archived else ('warning text-dark' if g.recruitment_status in ['Closing Soon', 'Postponed'] else ('danger' if g.recruitment_status == 'Cancelled' else 'success')) }}">{{ g.recruitment_status }}</span>
+            <br>
+            <span class="badge bg-{{ 'success' if g.verification_status == 'Confirmed' else ('danger' if g.verification_status in ['Conflicting', 'Rejected'] else 'warning text-dark') }} mt-1">{{ g.verification_status }}</span>
+          </td>
+          <td>
+            <div class="d-flex flex-wrap gap-1">
+              {% if g.verification_status != 'Confirmed' %}
+              <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="approve_record">
+                <input type="hidden" name="job_id" value="{{ g.id }}">
+                <button class="btn btn-sm btn-success" type="submit">Approve</button>
+              </form>
+              <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="reject_record">
+                <input type="hidden" name="job_id" value="{{ g.id }}">
+                <button class="btn btn-sm btn-outline-danger" type="submit">Reject</button>
+              </form>
+              {% endif %}
+              <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="toggle_status">
+                <input type="hidden" name="job_id" value="{{ g.id }}">
+                <button class="btn btn-sm btn-outline-warning" type="submit">{{ 'Close' if not g.is_archived else 'Reopen' }}</button>
+              </form>
+              <form method="POST" onsubmit="return confirm('Delete this recruitment?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="job_id" value="{{ g.id }}">
+                <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card p-4 h-100">
+      <h5 class="fw-bold text-primary mb-3">Publish Revised Dates / Postpone / Cancel</h5>
+      <form method="POST" class="row g-2 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="update_lifecycle">
+        <div class="col-md-12">
+          <label class="form-label small">Government Notification</label>
+          <select name="job_id" class="form-select form-select-sm" required>
+            {% for g in jobs %}<option value="{{ g.id }}">[{{ g.notification_number }}] {{ g.post_name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small">Lifecycle Status</label>
+          <select name="new_status" class="form-select form-select-sm">
+            <option value="">Auto-Compute from Dates</option>
+            {% for st in ['Application Open', 'Closing Soon', 'Admit Card Released', 'Exam Scheduled', 'Exam Completed', 'Result Published', 'Postponed', 'Cancelled', 'Application Closed'] %}
+              <option value="{{ st }}">{{ st }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4"><label class="form-label small">Revised Last Date</label><input type="date" name="new_last_date" class="form-control form-control-sm"></div>
+        <div class="col-md-4"><label class="form-label small">Official Exam Date</label><input type="date" name="new_exam_date" class="form-control form-control-sm"></div>
+        <div class="col-md-9"><label class="form-label small">Revision Reason / Official Corrigendum Note</label><input type="text" name="revision_note" class="form-control form-control-sm" placeholder="Corrigendum date extension..." required></div>
+        <div class="col-md-3"><button type="submit" class="btn btn-sm btn-warning w-100">Update</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card p-4 h-100">
+      <h5 class="fw-bold text-primary mb-3">Configure Recruitment-Specific Eligibility Rule</h5>
+      <form method="POST" class="row g-2 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_rule">
+        <div class="col-md-12">
+          <label class="form-label small">Government Post</label>
+          <select name="job_id" class="form-select form-select-sm" required>
+            {% for g in jobs %}<option value="{{ g.id }}">{{ g.post_name }} ({{ g.notification_number }})</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small">Rule Type</label>
+          <select name="rule_type" class="form-select form-select-sm">
+            <option value="other">Post Condition</option>
+            <option value="experience">Experience</option>
+            <option value="certificate">Certificate</option>
+          </select>
+        </div>
+        <div class="col-md-4"><label class="form-label small">Rule Key</label><input type="text" name="rule_key" class="form-control form-control-sm" placeholder="Typing / GATE" required></div>
+        <div class="col-md-4"><label class="form-label small">Requirement</label><input type="text" name="rule_value" class="form-control form-control-sm" placeholder="40 WPM / Valid Score" required></div>
+        <div class="col-12"><button type="submit" class="btn btn-sm btn-primary w-100 mt-1">Add Rule</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if revisions %}
+<div class="card p-3 mt-4">
+  <h5 class="fw-bold mb-2">Recent Notification Change History (Audit Log)</h5>
+  <div class="table-responsive">
+    <table class="table table-sm small mb-0">
+      <thead class="table-light"><tr><th>Timestamp</th><th>Job ID</th><th>Field</th><th>Change</th><th>Reason &amp; By</th></tr></thead>
+      <tbody>
+        {% for r in revisions %}
+        <tr>
+          <td>{{ r.created_at.strftime('%d %b %Y %H:%M') }}</td>
+          <td>#{{ r.government_job_id }}</td>
+          <td><code>{{ r.changed_field }}</code></td>
+          <td><code>{{ r.old_value }}</code> &rarr; <code>{{ r.new_value }}</code></td>
+          <td>{{ r.change_reason }} ({{ r.changed_by }})</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="modal fade" id="govJobModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <form method="POST" class="modal-content">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="add">
+      <div class="modal-header"><h5 class="modal-title fw-bold">Add Verified Government Recruitment</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body row g-2">
+        <div class="col-md-6"><label class="form-label small">Recruitment Name</label><input type="text" name="recruitment_name" class="form-control form-control-sm" required></div>
+        <div class="col-md-6"><label class="form-label small">Department</label><input type="text" name="department" class="form-control form-control-sm" required></div>
+        <div class="col-md-4"><label class="form-label small">Post Name</label><input type="text" name="post_name" class="form-control form-control-sm" required></div>
+        <div class="col-md-4"><label class="form-label small">Notification Number</label><input type="text" name="notification_number" value="{{ prefill.get('notification_number', '') if prefill else '' }}" class="form-control form-control-sm" required></div>
+        <div class="col-md-4">
+          <label class="form-label small">Official Source</label>
+          <select name="source_id" class="form-select form-select-sm">
+            <option value="">Manual Entry</option>
+            {% for s in sources %}<option value="{{ s.id }}">{{ s.short_code }} — {{ s.organization_name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small">Exam Category</label>
+          <select name="exam_category" class="form-select form-select-sm">
+            {% for ec in ['Central Government', 'Tamil Nadu Government', 'Other State Governments', 'Railway', 'SSC', 'UPSC', 'Banking', 'Police', 'Teaching'] %}
+              <option value="{{ ec }}">{{ ec }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3"><label class="form-label small">Job Type</label><select name="job_type" class="form-select form-select-sm"><option value="Non-Technical">Non-Technical</option><option value="Technical">Technical</option></select></div>
+        <div class="col-md-3"><label class="form-label small">Vacancies (Num)</label><input type="number" name="total_vacancies" value="{{ prefill.get('total_vacancies', '') if prefill and prefill.get('total_vacancies') else '' }}" class="form-control form-control-sm"></div>
+        <div class="col-md-3"><label class="form-label small">State / Location</label><input type="text" name="state_name" value="All India" class="form-control form-control-sm"></div>
+        <div class="col-md-6"><label class="form-label small">Educational Qualification</label><input type="text" name="educational_qualification" class="form-control form-control-sm" required></div>
+        <div class="col-md-2"><label class="form-label small">Min Age</label><input type="number" name="min_age" class="form-control form-control-sm" value="{{ prefill.get('min_age', 18) if prefill and prefill.get('min_age') else 18 }}"></div>
+        <div class="col-md-2"><label class="form-label small">Max Age</label><input type="number" name="max_age" class="form-control form-control-sm" value="{{ prefill.get('max_age', 30) if prefill and prefill.get('max_age') else 30 }}"></div>
+        <div class="col-md-2"><label class="form-label small">Exp (Yrs)</label><input type="number" step="0.5" name="experience_required_years" class="form-control form-control-sm" value="0"></div>
+        <div class="col-md-3"><label class="form-label small">Age Cutoff Date</label><input type="date" name="age_cutoff_date" class="form-control form-control-sm" required></div>
+        <div class="col-md-3"><label class="form-label small">Start Date</label><input type="date" name="application_start_date" class="form-control form-control-sm" required></div>
+        <div class="col-md-3"><label class="form-label small">Last Date</label><input type="date" name="application_last_date" value="{{ prefill.get('application_last_date', '') if prefill and prefill.get('application_last_date') else '' }}" class="form-control form-control-sm" required></div>
+        <div class="col-md-3"><label class="form-label small">Exam Date (Opt.)</label><input type="date" name="exam_date" class="form-control form-control-sm"></div>
+        <div class="col-md-4"><label class="form-label small">Salary / Pay Level</label><input type="text" name="salary_pay_level" class="form-control form-control-sm"></div>
+        <div class="col-md-4"><label class="form-label small">Application Fee</label><input type="text" name="application_fee" class="form-control form-control-sm"></div>
+        <div class="col-md-4"><label class="form-label small">Selection Process</label><input type="text" name="selection_process" class="form-control form-control-sm"></div>
+        <div class="col-md-6"><label class="form-label small">Required Certificates</label><input type="text" name="required_certificates" class="form-control form-control-sm" value="Degree &amp; Category Certificate"></div>
+        <div class="col-md-6"><label class="form-label small">Source Portal Name</label><input type="text" name="source" class="form-control form-control-sm" required></div>
+        <div class="col-md-6"><label class="form-label small">Official Notification URL</label><input type="url" name="official_notification_url" class="form-control form-control-sm" required></div>
+        <div class="col-md-6"><label class="form-label small">Application URL</label><input type="url" name="application_url" class="form-control form-control-sm" required></div>
+      </div>
+      <div class="modal-footer"><button type="submit" class="btn btn-primary">Save Verified Recruitment</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Manage Private Jobs | Admin{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Manage Private Jobs</h3>
+    <p class="text-muted mb-0">Add, edit, sync live feeds, deactivate, or delete private-sector job openings.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="sync_live">
+      <button type="submit" class="btn btn-outline-primary"><i class="bi bi-arrow-repeat me-1"></i> Sync Live Feeds</button>
+    </form>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#privateJobModal" onclick="resetPrivateJobModal()">
+      <i class="bi bi-plus-lg me-1"></i> Add Private Job
+    </button>
+  </div>
+</div>
+
+<div class="card p-3">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small">
+      <thead class="table-light">
+        <tr><th>Code</th><th>Title &amp; Company</th><th>Qualification</th><th>Location &amp; Salary</th><th>Status</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for j in jobs %}
+        <tr>
+          <td><code>{{ j.job_code }}</code>{% if j.is_demo_data %}<br><span class="badge badge-demo">DEMO</span>{% endif %}</td>
+          <td><strong>{{ j.title }}</strong><div class="text-muted">{{ j.company.name }}</div></td>
+          <td>{{ j.required_qualification }} ({{ j.required_experience_years }}y)</td>
+          <td>{{ j.location }}<div class="text-muted">{{ j.salary_display }}</div></td>
+          <td><span class="badge bg-{{ 'success' if j.vacancy_status == 'Open' else 'secondary' }}">{{ j.vacancy_status }}</span></td>
+          <td>
+            <div class="d-flex gap-1">
+              <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#privateJobModal"
+                data-id="{{ j.id }}" data-title="{{ j.title }}" data-company-id="{{ j.company_id }}"
+                data-category="{{ j.category }}" data-qualification="{{ j.required_qualification }}"
+                data-languages="{{ j.required_languages }}" data-exp="{{ j.required_experience_years }}"
+                data-salary="{{ j.salary_display }}" data-location="{{ j.location }}" data-job-type="{{ j.job_type }}"
+                data-status="{{ j.vacancy_status }}" data-app-url="{{ j.application_url }}" data-src-url="{{ j.source_url }}"
+                data-description="{{ j.description }}" onclick="fillPrivateJobModal(this)">Edit</button>
+              <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="toggle_status">
+                <input type="hidden" name="job_id" value="{{ j.id }}">
+                <button class="btn btn-sm btn-outline-warning" type="submit">{{ 'Deactivate' if j.vacancy_status == 'Open' else 'Activate' }}</button>
+              </form>
+              <form method="POST" onsubmit="return confirm('Delete this job?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="job_id" value="{{ j.id }}">
+                <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal fade" id="privateJobModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <form method="POST" id="privateJobForm" class="modal-content">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="add">
+      <input type="hidden" name="job_id" value="">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="privateJobModalTitle">Add New Private Job</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body row g-3">
+        <div class="col-md-6"><label class="form-label small">Job Title</label><input type="text" name="title" class="form-control form-control-sm" required></div>
+        <div class="col-md-6">
+          <label class="form-label small">Company</label>
+          <select name="company_id" class="form-select form-select-sm" required>
+            {% for c in companies %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4"><label class="form-label small">Category</label><input type="text" name="category" class="form-control form-control-sm" value="Software Development"></div>
+        <div class="col-md-4"><label class="form-label small">Required Qualification</label><input type="text" name="required_qualification" class="form-control form-control-sm" required></div>
+        <div class="col-md-4"><label class="form-label small">Required Languages</label><input type="text" name="required_languages" class="form-control form-control-sm" placeholder="Python, SQL"></div>
+        <div class="col-md-3"><label class="form-label small">Experience (Yrs)</label><input type="number" step="0.5" name="required_experience_years" class="form-control form-control-sm" value="0"></div>
+        <div class="col-md-3"><label class="form-label small">Salary Display</label><input type="text" name="salary_display" class="form-control form-control-sm" placeholder="₹5 - 8 LPA"></div>
+        <div class="col-md-3"><label class="form-label small">Location</label><input type="text" name="location" class="form-control form-control-sm" required></div>
+        <div class="col-md-3">
+          <label class="form-label small">Job Type</label>
+          <select name="job_type" class="form-select form-select-sm">
+            <option>Full-Time</option><option>Internship</option><option>Hybrid</option><option>Remote</option><option>Contract</option>
+          </select>
+        </div>
+        <div class="col-md-5"><label class="form-label small">Application URL</label><input type="url" name="application_url" class="form-control form-control-sm" value="https://example.com/apply" required></div>
+        <div class="col-md-5"><label class="form-label small">Source URL</label><input type="url" name="source_url" class="form-control form-control-sm" value="https://example.com/careers" required></div>
+        <div class="col-md-2">
+          <label class="form-label small">Status</label>
+          <select name="vacancy_status" class="form-select form-select-sm"><option>Open</option><option>Closed</option><option>Inactive</option></select>
+        </div>
+        <div class="col-12">
+          <label class="form-label small">Required Skills (Ctrl+Click multiple)</label>
+          <select name="skill_ids" class="form-select form-select-sm" multiple size="4">
+            {% for sk in skills %}<option value="{{ sk.id }}">{{ sk.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-12"><label class="form-label small">Description</label><textarea name="description" rows="2" class="form-control form-control-sm" required></textarea></div>
+        <div class="col-12">
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="is_demo_data" id="demoFlag"><label class="form-check-label small" for="demoFlag">Flag as internal test record</label></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="submit" class="btn btn-primary">Save Private Job</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
