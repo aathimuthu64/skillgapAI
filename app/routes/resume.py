@@ -8,6 +8,8 @@ from app.extensions import db
 from app.models import (
     Certification,
     Education,
+    GovernmentJob,
+    PrivateJob,
     Project,
     Resume,
     Skill,
@@ -16,6 +18,8 @@ from app.models import (
     WorkExperience,
 )
 from app.services.confidence_engine import evaluate_extraction_confidence
+from app.services.eligibility_engine import evaluate_government_eligibility
+from app.services.matching_engine import evaluate_private_job_match
 from app.services.resume_parser import parse_resume
 from app.services.skill_extractor import SKILL_CATEGORIES, SkillExtractor
 from app.utils.validators import generate_safe_stored_filename, validate_resume_file
@@ -348,6 +352,10 @@ def results(resume_id=None):
                     )
 
         profile.category = request.form.get("category") or profile.category or "General"
+        if request.form.get("gender") is not None:
+            profile.gender = (request.form.get("gender") or "").strip() or None
+        if "has_ncl_certificate" in request.form:
+            profile.has_ncl_certificate = True
         profile.is_verified = True
 
         # 3. ONLY approved ('Verified') skills enter the verified UserSkill profile!
@@ -436,7 +444,7 @@ def results(resume_id=None):
             "success",
         )
         if action_btn == "save_and_match":
-            return redirect(url_for("jobs.private_list"))
+            return redirect(url_for("resume.job_analysis"))
         return redirect(url_for("resume.results", resume_id=resume_rec.id))
 
     skill_review_list = verified_state.get("skills") or extracted.get("skill_records", [])
@@ -449,6 +457,52 @@ def results(resume_id=None):
         skill_review_list=skill_review_list,
         skill_categories=SKILL_CATEGORIES,
         all_db_skills=all_db_skills,
+    )
+
+
+@resume_bp.route("/job-analysis")
+@login_required
+def job_analysis():
+    """
+    Post-resume dual-section results page keeping Private Job Matching
+    and Government Job Eligibility completely separated.
+    """
+    # 1. Private Job Matching (7-factor ordered evaluation)
+    open_private = PrivateJob.query.filter_by(vacancy_status="Open").order_by(PrivateJob.posted_date.desc()).all()
+    weights = current_app.config.get("MATCH_WEIGHTS")
+    private_results = []
+    for pjob in open_private:
+        res = evaluate_private_job_match(current_user, pjob, weights=weights)
+        private_results.append({"job": pjob, "res": res})
+    private_results.sort(key=lambda x: x["res"]["match_score"], reverse=True)
+
+    # 2. Government Job Eligibility (strictly educational qual + official rules only)
+    active_gov = (
+        GovernmentJob.query.filter_by(is_archived=False, verification_status="Confirmed")
+        .order_by(GovernmentJob.application_last_date.asc())
+        .all()
+    )
+    gov_eligible = []
+    gov_potentially = []
+    gov_not_eligible = []
+    for gjob in active_gov:
+        ev = evaluate_government_eligibility(current_user, gjob)
+        entry = {"job": gjob, "elig": ev}
+        if ev["status"] == "Eligible":
+            gov_eligible.append(entry)
+        elif ev["status"] in ("Potentially Eligible", "Manual Verification Required", "Needs More Information"):
+            gov_potentially.append(entry)
+        else:
+            gov_not_eligible.append(entry)
+
+    latest_resume = Resume.query.filter_by(user_id=current_user.id).order_by(Resume.uploaded_at.desc()).first()
+    return render_template(
+        "resume/job_analysis.html",
+        latest_resume=latest_resume,
+        private_results=private_results,
+        gov_eligible=gov_eligible,
+        gov_potentially=gov_potentially,
+        gov_not_eligible=gov_not_eligible,
     )
 
 

@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Private &amp; Government Job Analysis | SkillGapAI{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold mb-1">Dual-Sector Job Analysis Results</h3>
+    <p class="text-muted small mb-0">
+      Private Job Matching and Government Job Eligibility are analyzed independently using separate engines.
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if latest_resume %}
+      <a href="{{ url_for('resume.results', resume_id=latest_resume.id) }}" class="btn btn-sm btn-outline-primary">Edit Verified Profile</a>
+    {% endif %}
+    <a href="{{ url_for('user.profile') }}" class="btn btn-sm btn-outline-secondary">Update DOB / Category</a>
+  </div>
+</div>
+
+<!-- Quick Anchor Switcher -->
+<div class="card p-3 mb-4">
+  <div class="d-flex flex-wrap gap-2">
+    <a href="#privateSection" class="btn btn-sm btn-primary">1. Private Job Matching ({{ private_results|length }})</a>
+    <a href="#governmentSection" class="btn btn-sm btn-moss">
+      2. Government Job Eligibility ({{ gov_eligible|length }} Eligible &bull; {{ gov_potentially|length }} Potentially Eligible)
+    </a>
+  </div>
+</div>
+
+<!-- SECTION 1: PRIVATE JOB MATCHING -->
+<section id="privateSection" class="mb-5">
+  <div class="d-flex justify-content-between align-items-center px-3 py-2 mb-3 rounded-3 border" style="background-color: var(--surface-soft);">
+    <div>
+      <h4 class="fw-bold mb-0"><i class="bi bi-briefcase me-2"></i>1. Private Job Matching</h4>
+      <div class="small text-muted">Scored by: 1. Education &rarr; 2. Technical Skills &rarr; 3. Programming Languages &rarr; 4. Work Experience &rarr; 5. Projects &rarr; 6. Certifications &rarr; 7. JD Keywords</div>
+    </div>
+    <a href="{{ url_for('jobs.private_list') }}" class="btn btn-sm btn-outline-primary">All Private Jobs</a>
+  </div>
+
+  <div class="row g-3">
+    {% for item in private_results[:8] %}
+    {% set job = item.job %}
+    {% set res = item.res %}
+    <div class="col-lg-6">
+      <div class="card p-4 h-100">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div>
+            <h5 class="fw-bold mb-0"><a href="{{ url_for('jobs.private_detail', job_id=job.id) }}" class="text-decoration-none">{{ job.title }}</a></h5>
+            <div class="small text-muted">{{ job.company.name }} &bull; {{ job.location }}</div>
+          </div>
+          <div class="text-end">
+            <span class="badge fs-6 bg-{{ 'success' if res.match_category == 'Strong Match' else ('warning text-dark' if res.match_category == 'Partial Match' else 'secondary') }}">{{ res.match_score }}%</span>
+            <div class="small fw-semibold text-muted">{{ res.suitability }}</div>
+          </div>
+        </div>
+
+        <p class="small mb-2">{{ res.reason }}</p>
+        <div class="small mb-2">
+          {% for s in res.matched_skills %}<span class="skill-pill skill-matched">{{ s }}</span>{% endfor %}
+          {% for s in res.missing_skills %}<span class="skill-pill skill-missing">{{ s }}</span>{% endfor %}
+        </div>
+
+        <details class="small mb-3">
+          <summary class="fw-semibold text-primary">View 7-Factor Breakdown &amp; Recommendations</summary>
+          <ul class="list-unstyled mt-2 mb-1">
+            {% for f in res.ordered_factors %}
+            <li class="border-bottom py-1"><strong>{{ f.step }}. {{ f.name }}:</strong> {{ f.score }}/{{ f.max }} ({{ f.status }}) &mdash; <span class="text-muted">{{ f.details }}</span></li>
+            {% endfor %}
+          </ul>
+          {% if res.recommendations %}
+          <div class="mt-2"><strong>Improve Employability:</strong> {{ res.recommendations|join(' ') }}</div>
+          {% endif %}
+        </details>
+
+        <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center gap-2">
+          <a href="{{ url_for('jobs.skill_gap', sector='private', job_id=job.id) }}" class="btn btn-sm btn-moss">Skill Gap &amp; Learning</a>
+          <a href="{{ job.application_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">Apply &nearr;</a>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="col-12"><div class="card p-4 text-muted">No open private jobs available.</div></div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- SECTION 2: GOVERNMENT JOB ELIGIBILITY -->
+<section id="governmentSection">
+  <div class="d-flex justify-content-between align-items-center px-3 py-2 mb-3 rounded-3 border" style="background-color: var(--surface-soft);">
+    <div>
+      <h4 class="fw-bold mb-0"><i class="bi bi-bank me-2"></i>2. Government Job Eligibility</h4>
+      <div class="small text-muted">Determined strictly from Educational Qualification hierarchy &amp; official notification rules (no tech skills or ATS score used).</div>
+    </div>
+    <a href="{{ url_for('jobs.government_list') }}" class="btn btn-sm btn-outline-primary">Full Gov Portal</a>
+  </div>
+
+  <ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item">
+      <button class="nav-link active fw-bold" data-bs-toggle="tab" data-bs-target="#tabEligible" type="button">
+        Eligible Government Jobs ({{ gov_eligible|length }})
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#tabPotentially" type="button">
+        Potentially Eligible / Verify ({{ gov_potentially|length }})
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#tabNotEligible" type="button">
+        Not Eligible Jobs ({{ gov_not_eligible|length }})
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    {% for pane_id, bucket_list, is_active in [
+      ('tabEligible', gov_eligible, true),
+      ('tabPotentially', gov_potentially, false),
+      ('tabNotEligible', gov_not_eligible, false)
+    ] %}
+    <div class="tab-pane fade {{ 'show active' if is_active }}" id="{{ pane_id }}">
+      <div class="row g-3">
+        {% for item in bucket_list %}
+        {% set gj = item.job %}
+        {% set ev = item.elig %}
+        <div class="col-lg-6">
+          <div class="card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+              <div>
+                <h5 class="fw-bold mb-0"><a href="{{ url_for('jobs.government_detail', job_id=gj.id) }}" class="text-decoration-none">{{ gj.post_name }}</a></h5>
+                <div class="small text-muted">{{ gj.recruitment_board or gj.department }} &bull; {{ gj.notification_number }}</div>
+              </div>
+              <span class="badge bg-{{ 'success' if ev.status == 'Eligible' else ('danger' if ev.status == 'Not Eligible' else 'warning text-dark') }}">{{ ev.status }}</span>
+            </div>
+
+            <div class="small mb-2">
+              <div>
+                <strong>Required Qualification:</strong> {{ gj.educational_qualification }}
+                {% if ev.qualification_type %}<span class="badge bg-light text-dark border ms-1">{{ ev.qualification_type }}</span>{% endif %}
+              </div>
+              <div><strong>Your Qualification:</strong> {{ ev.candidate_qualification }}</div>
+              {% if ev.qualification_match_basis %}<div><strong>Match Basis:</strong> <span class="fw-semibold">{{ ev.qualification_match_basis }}</span></div>{% endif %}
+              <div><strong>Reason:</strong> {{ ev.summary_explanation }}</div>
+            </div>
+
+            <div class="small text-muted mb-3">
+              <div><strong>Age:</strong> {{ gj.min_age }}–{{ gj.max_age }} yrs &bull; <strong>Category Rules:</strong> Relaxations per {{ current_user.profile.category if current_user.profile else 'notification' }}</div>
+              <div><strong>Vacancies:</strong> {{ gj.total_vacancies if gj.total_vacancies is not none else (gj.vacancies_display or 'Not Specified') }} &bull; <strong>Selection:</strong> {{ gj.selection_process or 'See Official Notice' }}</div>
+              <div><strong>Dates:</strong> Open {{ gj.application_start_date.strftime('%d %b %Y') }} &bull; Close {{ gj.application_last_date.strftime('%d %b %Y') }}</div>
+            </div>
+
+            <div class="mt-auto pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+              <a href="{{ gj.official_notification_url }}" target="_blank" rel="noopener">Official Notification PDF &nearr;</a>
+              <div class="d-flex gap-2">
+                <a href="{{ url_for('jobs.government_eligibility', job_id=gj.id) }}" class="btn btn-sm btn-outline-primary">Rule Details</a>
+                <a href="{{ gj.application_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">Official Apply &nearr;</a>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <div class="col-12"><div class="card p-4 text-center text-muted small">No government jobs in this category.</div></div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

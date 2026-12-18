@@ -11,6 +11,15 @@ def test_private_job_matching_and_mandatory_guard(app):
     assert res["mandatory_qualified"] is True
     assert res["match_score"] >= 60.0
     assert "Python" in res["matched_skills"]
+    assert [f["name"] for f in res["ordered_factors"]] == [
+        "Educational Qualification",
+        "Technical Skills",
+        "Programming Languages",
+        "Work Experience",
+        "Projects",
+        "Certifications",
+        "Job Description Keywords",
+    ]
 
     # Job requiring 2.0 yrs exp (user only has 0.5 yrs) -> mandatory requirement fails, cannot score Strong/Partial
     senior_job = PrivateJob.query.filter_by(job_code="IND-INF-ML12").first()

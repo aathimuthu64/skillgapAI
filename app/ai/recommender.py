@@ -44,14 +44,6 @@ CAREER_TRACKS = [
             "Automated CI/CD Testing & Deployment Pipeline on Linux",
         ],
     },
-    {
-        "role": "Government IT & Technical Officer Aspirant",
-        "core_skills": ["Python", "Java", "SQL", "Computer Networks", "Operating Systems", "Cybersecurity", "Quantitative Aptitude"],
-        "practice_projects": [
-            "Practice Previous-Year Technical Officer & NIC CS Fundamentals Mock Tests",
-            "Build a Secure Role-Based Document Verification Portal",
-        ],
-    },
 ]
 
 
@@ -128,7 +120,7 @@ def _local_rule_based_recommendations(user, top_matches: list[dict], missing_ski
         {
             "phase": "Weeks 4–6: High-Demand Frameworks & Technical Stack",
             "focus": tech_to_improve[:3] or ["REST API", "Git", "Framework Mastery"],
-            "action": "Bridge top missing job skills identified across your target private and government roles.",
+            "action": "Bridge top missing job skills identified across your target private roles.",
         },
         {
             "phase": "Weeks 7–8: Portfolio Projects & Assessment Readiness",

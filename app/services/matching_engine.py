@@ -42,9 +42,18 @@ QUALIFICATION_RANKS = {
     "ma": 4,
     "master": 4,
     "postgraduate": 4,
-    "ph.d": 5,
-    "phd": 5,
-    "doctorate": 5,
+    "m.phil": 5,
+    "mphil": 5,
+    "ph.d": 6,
+    "phd": 6,
+    "doctorate": 6,
+}
+
+STOPWORDS = {
+    "and", "the", "for", "with", "that", "this", "from", "will", "have", "your",
+    "you", "are", "into", "using", "work", "experience", "required", "skills",
+    "knowledge", "good", "strong", "ability", "years", "year", "role", "job",
+    "team", "development", "build", "building", "design", "data", "system",
 }
 
 
@@ -80,11 +89,10 @@ def _extract_domains(text: str) -> set[str]:
 def check_qualification_match(user_qual: Optional[str], required_qual: Optional[str]) -> tuple[bool, str]:
     """
     Compare candidate qualification against job's required qualification
-    considering both academic level (10th < 12th/Diploma < Bachelor < Master < PhD)
-    and stream/domain constraints (e.g., CS/IT/Engineering vs Any Graduate).
-    Returns (is_matched, explanation).
+    considering academic level (10th < 12th/Diploma < UG < PG < M.Phil < PhD)
+    and stream/domain constraints.
     """
-    if not required_qual or "any" in required_qual.lower() and infer_qualification_rank(required_qual) == 0:
+    if not required_qual or ("any" in required_qual.lower() and infer_qualification_rank(required_qual) == 0):
         if user_qual:
             return True, f"Your qualification ({user_qual}) meets the open requirement ({required_qual or 'Any'})."
         return False, "Qualification missing from your profile; please update your profile."
@@ -98,38 +106,33 @@ def check_qualification_match(user_qual: Optional[str], required_qual: Optional[
     u_low = user_qual.lower()
     r_low = required_qual.lower()
 
-    # Direct substring match
     if u_low in r_low or r_low in u_low:
         return True, f"Matched required qualification: {user_qual} matches {required_qual}."
 
-    # Level check: user cannot qualify for Bachelor post with 10th/12th
     if req_rank > 0 and user_rank < req_rank:
         return False, f"Qualification level mismatch: Job requires '{required_qual}', whereas your profile lists '{user_qual}'."
 
-    # General open-stream requirements (10th, 12th, Any Bachelor's Degree / Any Graduate)
     is_open_stream = (
         req_rank in (1, 2) and not any(k in r_low for k in ["iti", "diploma", "engineering", "science stream"])
-    ) or any(k in r_low for k in ["any bachelor", "any degree", "any graduate", "bachelor’s degree", "bachelor's degree"])
+    ) or any(k in r_low for k in ["any bachelor", "any degree", "any graduate", "bachelor’s degree", "bachelor's degree", "any postgraduate", "any master"])
 
     if is_open_stream and user_rank >= req_rank:
         return True, f"Your qualification ({user_qual}) satisfies the open-stream minimum requirement ({required_qual})."
 
-    # Domain-restricted checks (e.g., Engineering, ITI, CS/IT)
     req_domains = _extract_domains(required_qual)
     user_domains = _extract_domains(user_qual)
 
-    # If job explicitly requires CS/IT or Engineering or ITI, check overlap
     if req_domains:
-        # Allow B.Sc CS / BCA / MCA / M.Sc CS to match cs_it; B.E/B.Tech CS matches both cs_it and engineering
-        if user_domains & req_domains:
-            if user_rank >= req_rank:
-                return True, f"Your qualification ({user_qual}) matches the stream and level required ({required_qual})."
-        # Special case: 10th/12th + ITI posts when user only holds general 10th/12th without ITI/Diploma
+        if user_domains & req_domains and user_rank >= req_rank:
+            return True, f"Your qualification ({user_qual}) matches the stream and level required ({required_qual})."
         if "iti" in req_domains and "iti" not in user_domains and "engineering" not in user_domains:
             return False, f"Technical trade mismatch: '{required_qual}' requires ITI/Diploma trade qualification."
-        # Special case: Engineering/CS post vs non-technical Arts/Commerce degree
         if ({"cs_it", "engineering"} & req_domains) and not ({"cs_it", "engineering"} & user_domains) and req_rank >= 3:
             return False, f"Stream mismatch: '{required_qual}' specifies technical/CS/IT discipline, whereas your profile lists '{user_qual}'."
+        if "science" in req_domains and not ({"science", "cs_it", "engineering"} & user_domains) and req_rank >= 3:
+            return False, f"Subject mismatch: '{required_qual}' requires a Science/Technical discipline, whereas your profile lists '{user_qual}'."
+        if "commerce" in req_domains and "commerce" not in user_domains and req_rank >= 3:
+            return False, f"Stream mismatch: '{required_qual}' specifies Commerce/Management discipline, whereas your profile lists '{user_qual}'."
 
     if req_rank > 0 and user_rank >= req_rank:
         return True, f"Your qualification ({user_qual}) meets or exceeds the required level ({required_qual})."
@@ -150,6 +153,16 @@ def compute_tfidf_similarity(candidate_text: str, job_text: str) -> float:
         return 0.0
 
 
+def _extract_jd_keywords(job_text: str) -> list[str]:
+    tokens = re.findall(r"[a-zA-Z][a-zA-Z0-9+#.\-]{2,}", (job_text or "").lower())
+    seen = []
+    for tok in tokens:
+        t = tok.strip(".-")
+        if len(t) >= 3 and t not in STOPWORDS and t not in seen:
+            seen.append(t)
+    return seen[:20]
+
+
 def evaluate_private_job_match(
     user,
     job,
@@ -157,22 +170,50 @@ def evaluate_private_job_match(
     extra_skills: Optional[Iterable[str]] = None,
 ) -> dict:
     """
-    Evaluate private-sector job match with configurable weighted scoring
-    and mandatory requirement enforcement.
+    Private Job Analysis Engine (strictly separate from Government Eligibility).
+    Evaluates the candidate profile in the exact 7-factor sequence:
+      1. Educational Qualification
+      2. Technical Skills
+      3. Programming Languages
+      4. Work Experience
+      5. Projects
+      6. Certifications
+      7. Job Description Keywords
     """
-    w = weights or {
-        "education": 25,
-        "programming_languages": 30,
+    default_w = {
+        "education": 20,
         "technical_skills": 25,
-        "projects_experience": 15,
+        "programming_languages": 25,
+        "work_experience": 10,
+        "projects": 10,
         "certifications": 5,
+        "job_keywords": 5,
     }
+    if weights and "work_experience" in weights:
+        w = {**default_w, **weights}
+    elif weights and "projects_experience" in weights:
+        pe = float(weights.get("projects_experience", 15))
+        w = {
+            "education": float(weights.get("education", 25)) - 5 if weights.get("education", 25) >= 25 else float(weights.get("education", 20)),
+            "technical_skills": float(weights.get("technical_skills", 25)),
+            "programming_languages": float(weights.get("programming_languages", 30)) - 5 if weights.get("programming_languages", 30) >= 30 else float(weights.get("programming_languages", 25)),
+            "work_experience": round(pe * 0.6, 1),
+            "projects": round(pe * 0.4, 1),
+            "certifications": float(weights.get("certifications", 5)),
+            "job_keywords": 5.0,
+        }
+        # Normalize cleanly if sum != 100
+        tot = sum(w.values())
+        if tot and abs(tot - 100.0) > 0.1:
+            w = {k: round((v / tot) * 100.0, 2) for k, v in w.items()}
+    else:
+        w = default_w
 
     profile = user.profile
     user_qual = profile.highest_qualification if profile else None
     user_exp = float(profile.total_experience_years or 0.0) if profile else 0.0
 
-    # Combine verified user skills with optional simulated What-If skills
+    # Combine verified user skills + optional What-If skills
     verified_skill_objs = [
         us.skill
         for us in user.user_skills
@@ -183,35 +224,33 @@ def evaluate_private_job_match(
         user_skill_names.update(s.strip() for s in extra_skills if s and s.strip())
     user_skill_lower = {s.lower(): s for s in user_skill_names}
 
-    # 1. Mandatory qualification & experience hard check
-    qual_ok, qual_reason = check_qualification_match(user_qual, job.required_qualification)
-    req_exp = float(job.required_experience_years or 0.0)
-    exp_ok = user_exp >= req_exp
-    if exp_ok:
-        exp_reason = f"Experience {user_exp} yrs meets minimum {req_exp} yrs."
-    else:
-        exp_reason = f"Experience gap: {user_exp} yrs vs required {req_exp} yrs."
+    # Factor 1: Educational Qualification
+    completed_edu_strs = []
+    if getattr(user, "educations", None):
+        for edu in user.educations:
+            if (edu.status or "Completed").lower() != "pursuing":
+                completed_edu_strs.append(f"{edu.degree} {edu.specialization or ''}".strip())
+    if not completed_edu_strs and user_qual:
+        completed_edu_strs = [user_qual]
 
-    mandatory_qualified = qual_ok and exp_ok
-    edu_score = float(w["education"]) if qual_ok else 0.0
+    qual_ok = False
+    qual_reason = "Qualification missing from profile."
+    for q_str in completed_edu_strs:
+        ok, msg = check_qualification_match(q_str, job.required_qualification)
+        if ok:
+            qual_ok = True
+            qual_reason = msg
+            break
+        qual_reason = msg
+    edu_score = round(float(w["education"]), 2) if qual_ok else 0.0
 
-    # 2. Programming languages score (30%)
+    # Factor 2: Technical Skills
     req_langs = [x.strip() for x in (job.required_languages or "").split(",") if x.strip()]
-    # Also include skills tagged as Programming Language in job_required_skills
     for link in job.required_skill_links:
         if link.skill and link.skill.category == "Programming Language" and link.skill.name not in req_langs:
             req_langs.append(link.skill.name)
 
-    matched_langs = [lang for lang in req_langs if lang.lower() in user_skill_lower]
-    missing_langs = [lang for lang in req_langs if lang.lower() not in user_skill_lower]
-    if req_langs:
-        lang_score = round((len(matched_langs) / len(req_langs)) * w["programming_languages"], 2)
-    else:
-        lang_score = float(w["programming_languages"])
-
-    # 3. Technical skills score (25%)
     all_job_skills = [link.skill.name for link in job.required_skill_links if link.skill]
-    # Ensure required languages are also represented in overall skill comparison
     combined_req_skills = list(dict.fromkeys(all_job_skills + req_langs))
     tech_only_skills = [
         link.skill.name
@@ -223,75 +262,159 @@ def evaluate_private_job_match(
 
     matched_tech = [sk for sk in tech_only_skills if sk.lower() in user_skill_lower]
     missing_tech = [sk for sk in tech_only_skills if sk.lower() not in user_skill_lower]
-    if tech_only_skills:
-        tech_score = round((len(matched_tech) / len(tech_only_skills)) * w["technical_skills"], 2)
-    else:
-        tech_score = float(w["technical_skills"])
+    tech_score = (
+        round((len(matched_tech) / len(tech_only_skills)) * w["technical_skills"], 2)
+        if tech_only_skills
+        else float(w["technical_skills"])
+    )
+
+    # Factor 3: Programming Languages
+    matched_langs = [lang for lang in req_langs if lang.lower() in user_skill_lower]
+    missing_langs = [lang for lang in req_langs if lang.lower() not in user_skill_lower]
+    lang_score = (
+        round((len(matched_langs) / len(req_langs)) * w["programming_languages"], 2)
+        if req_langs
+        else float(w["programming_languages"])
+    )
 
     matched_all = [sk for sk in combined_req_skills if sk.lower() in user_skill_lower]
     missing_all = [sk for sk in combined_req_skills if sk.lower() not in user_skill_lower]
 
-    # 4. Projects & Experience score (15%)
-    proj_count = len(user.projects)
+    # Factor 4: Work Experience
+    req_exp = float(job.required_experience_years or 0.0)
+    exp_ok = user_exp >= req_exp
     if req_exp > 0:
         exp_ratio = min(1.0, user_exp / req_exp)
+        exp_reason = f"Experience {user_exp} yrs meets minimum {req_exp} yrs." if exp_ok else f"Experience gap: {user_exp} yrs vs required {req_exp} yrs."
     else:
-        exp_ratio = 1.0 if user_exp > 0 else 0.65
-    proj_ratio = min(1.0, proj_count / 2.0)  # 2+ relevant projects gives full project credit
-    proj_exp_score = round(((0.6 * exp_ratio) + (0.4 * proj_ratio)) * w["projects_experience"], 2)
+        exp_ratio = 1.0 if user_exp > 0 else 0.75
+        exp_reason = f"Entry-level role (0 yrs required); you have {user_exp} yrs experience."
+    exp_score = round(exp_ratio * w["work_experience"], 2)
 
-    # 5. Certifications score (5%)
+    # Factor 5: Projects
+    proj_count = len(user.projects)
+    proj_ratio = min(1.0, proj_count / 2.0)
+    proj_score = round(proj_ratio * w["projects"], 2)
+
+    # Factor 6: Certifications
     cert_count = len(user.certifications)
     cert_score = round(min(1.0, cert_count / 2.0) * w["certifications"], 2)
 
-    raw_total = round(edu_score + lang_score + tech_score + proj_exp_score + cert_score, 2)
-
-    # Hard requirement enforcement: failed mandatory requirement must NOT produce Strong/Partial override
-    final_score = raw_total
-    if not mandatory_qualified:
-        final_score = min(raw_total, 55.0)
-
-    if not mandatory_qualified:
-        match_category = "Low Match"
-    elif final_score >= 80:
-        match_category = "Strong Match"
-    elif final_score >= 60:
-        match_category = "Partial Match"
-    else:
-        match_category = "Low Match"
-
-    # Auxiliary TF-IDF Cosine Similarity
+    # Factor 7: Job Description Keywords + TF-IDF Cosine Similarity
     candidate_corpus = " ".join(
         list(user_skill_names)
-        + [user_qual or "", profile.specialization if profile and profile.specialization else ""]
-        + [p.title + " " + (p.technologies or "") for p in user.projects]
+        + [user_qual or "", profile.specialization if profile and profile.specialization else "", profile.summary if profile and profile.summary else ""]
+        + [p.title + " " + (p.technologies or "") + " " + (p.description or "") for p in user.projects]
         + [c.title for c in user.certifications]
+        + [e.role_title + " " + (e.description or "") for e in user.experiences]
     )
     job_corpus = " ".join(
         [job.title, job.description or "", job.required_qualification or "", job.required_languages or ""]
         + combined_req_skills
     )
     tfidf_similarity = compute_tfidf_similarity(candidate_corpus, job_corpus)
+    jd_keywords = _extract_jd_keywords(f"{job.title} {job.description or ''}")
+    cand_low = candidate_corpus.lower()
+    matched_keywords = [kw for kw in jd_keywords if kw in cand_low]
+    missing_keywords = [kw for kw in jd_keywords if kw not in cand_low]
+    kw_ratio = (len(matched_keywords) / len(jd_keywords)) if jd_keywords else 0.5
+    tfidf_ratio = min(1.0, tfidf_similarity / 50.0)
+    keyword_score = round(((0.6 * kw_ratio) + (0.4 * tfidf_ratio)) * w["job_keywords"], 2)
+
+    mandatory_qualified = qual_ok and exp_ok
+    raw_total = round(edu_score + tech_score + lang_score + exp_score + proj_score + cert_score + keyword_score, 2)
+
+    # Hard requirement guard
+    final_score = raw_total if mandatory_qualified else min(raw_total, 55.0)
+    if not mandatory_qualified:
+        match_category = "Low Match"
+        suitability = "Unsuitable"
+    elif final_score >= 80:
+        match_category = "Strong Match"
+        suitability = "Suitable"
+    elif final_score >= 60:
+        match_category = "Partial Match"
+        suitability = "Partially Suitable"
+    else:
+        match_category = "Low Match"
+        suitability = "Unsuitable"
+
+    ordered_factors = [
+        {
+            "step": 1,
+            "name": "Educational Qualification",
+            "score": edu_score,
+            "max": w["education"],
+            "status": "Matched" if qual_ok else "Failed",
+            "details": qual_reason,
+        },
+        {
+            "step": 2,
+            "name": "Technical Skills",
+            "score": tech_score,
+            "max": w["technical_skills"],
+            "status": "Matched" if not missing_tech else ("Partial" if matched_tech else "Missing"),
+            "details": f"Matched: {', '.join(matched_tech) or 'None'}; Missing: {', '.join(missing_tech) or 'None'}",
+        },
+        {
+            "step": 3,
+            "name": "Programming Languages",
+            "score": lang_score,
+            "max": w["programming_languages"],
+            "status": "Matched" if not missing_langs else ("Partial" if matched_langs else "Missing"),
+            "details": f"Matched: {', '.join(matched_langs) or 'None'}; Missing: {', '.join(missing_langs) or 'None'}",
+        },
+        {
+            "step": 4,
+            "name": "Work Experience",
+            "score": exp_score,
+            "max": w["work_experience"],
+            "status": "Matched" if exp_ok else "Gap",
+            "details": exp_reason,
+        },
+        {
+            "step": 5,
+            "name": "Projects",
+            "score": proj_score,
+            "max": w["projects"],
+            "status": "Strong" if proj_count >= 2 else ("Basic" if proj_count == 1 else "Missing"),
+            "details": f"{proj_count} project(s) listed in profile.",
+        },
+        {
+            "step": 6,
+            "name": "Certifications",
+            "score": cert_score,
+            "max": w["certifications"],
+            "status": "Strong" if cert_count >= 2 else ("Basic" if cert_count == 1 else "None"),
+            "details": f"{cert_count} certification(s) listed in profile.",
+        },
+        {
+            "step": 7,
+            "name": "Job Description Keywords",
+            "score": keyword_score,
+            "max": w["job_keywords"],
+            "status": "High Overlap" if tfidf_similarity >= 30 else "Moderate/Low",
+            "details": f"Matched {len(matched_keywords)}/{len(jd_keywords)} JD keywords (TF-IDF: {tfidf_similarity}%).",
+        },
+    ]
 
     reasons = [qual_reason, exp_reason]
     if missing_all:
-        reasons.append(f"Missing skills to bridge: {', '.join(missing_all)}.")
+        reasons.append(f"Missing skills: {', '.join(missing_all)}.")
     else:
-        reasons.append("All listed job skills are present in your profile.")
+        reasons.append("All listed skills matched.")
     if not mandatory_qualified:
-        reasons.append(
-            "Hard requirement not satisfied: score capped below 60% because mandatory qualification or experience check failed."
-        )
+        reasons.append("Mandatory qualification or minimum experience condition was not met (score capped at 55%).")
 
     recommendations = []
     if not qual_ok:
-        recommendations.append(f"Verify your academic qualification against '{job.required_qualification}'.")
+        recommendations.append(f"Verify qualification against '{job.required_qualification}'.")
     if not exp_ok:
-        recommendations.append(f"Gain at least {round(req_exp - user_exp, 1)} more years of relevant experience/internships.")
+        recommendations.append(f"Gain {round(req_exp - user_exp, 1)} more year(s) of experience or relevant internships.")
     if missing_all:
-        recommendations.append(f"Prioritize learning: {', '.join(missing_all[:4])}.")
+        recommendations.append(f"Learn missing skills: {', '.join(missing_all[:4])}.")
     if proj_count < 2:
-        recommendations.append("Add at least 2 portfolio projects demonstrating these job skills.")
+        recommendations.append("Build at least 2 projects demonstrating the role's core stack.")
 
     return {
         "job_id": job.id,
@@ -299,6 +422,7 @@ def evaluate_private_job_match(
         "raw_weighted_score": raw_total,
         "tfidf_similarity": tfidf_similarity,
         "match_category": match_category,
+        "suitability": suitability,
         "mandatory_qualified": mandatory_qualified,
         "qual_matched": qual_ok,
         "exp_matched": exp_ok,
@@ -307,12 +431,18 @@ def evaluate_private_job_match(
         "matched_skills": matched_all,
         "missing_skills": missing_all,
         "required_skills": combined_req_skills,
+        "matched_keywords": matched_keywords[:8],
+        "missing_keywords": missing_keywords[:8],
+        "ordered_factors": ordered_factors,
         "breakdown": {
             "education": {"score": edu_score, "max": w["education"]},
-            "programming_languages": {"score": lang_score, "max": w["programming_languages"]},
             "technical_skills": {"score": tech_score, "max": w["technical_skills"]},
-            "projects_experience": {"score": proj_exp_score, "max": w["projects_experience"]},
+            "programming_languages": {"score": lang_score, "max": w["programming_languages"]},
+            "work_experience": {"score": exp_score, "max": w["work_experience"]},
+            "projects": {"score": proj_score, "max": w["projects"]},
+            "projects_experience": {"score": round(exp_score + proj_score, 2), "max": round(w["work_experience"] + w["projects"], 2)},
             "certifications": {"score": cert_score, "max": w["certifications"]},
+            "job_keywords": {"score": keyword_score, "max": w["job_keywords"]},
         },
         "reason": " ".join(reasons),
         "recommendations": recommendations,

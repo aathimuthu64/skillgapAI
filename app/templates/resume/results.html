@@ -15,6 +15,7 @@
     </p>
   </div>
   <div class="d-flex gap-2">
+    <a href="{{ url_for('resume.job_analysis') }}" class="btn btn-sm btn-moss"><i class="bi bi-diagram-2 me-1"></i>Job Analysis</a>
     <a href="{{ url_for('resume.upload') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-cloud-upload me-1"></i>Upload New</a>
     <a href="{{ url_for('user.profile') }}" class="btn btn-sm btn-outline-secondary">Profile</a>
   </div>
@@ -226,6 +227,15 @@
             </select>
           </div>
           <div class="col-md-6">
+            <label class="form-label small fw-semibold">Gender (for Post Restrictions)</label>
+            <select name="gender" class="form-select form-select-sm">
+              <option value="">Prefer not to say</option>
+              {% for gopt in ['Male', 'Female', 'Other'] %}
+                <option value="{{ gopt }}" {{ 'selected' if current_user.profile and current_user.profile.gender == gopt }}>{{ gopt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
             <label class="form-label small fw-semibold">LinkedIn</label>
             <input type="text" name="linkedin_profile" class="form-control form-control-sm" value="{{ extracted.linkedin_profile or '' }}">
           </div>
@@ -316,7 +326,7 @@
         </div>
         <div class="d-flex flex-wrap gap-2">
           <button type="submit" name="save_action" value="save_stay" class="btn btn-outline-primary flex-fill">Save Verification</button>
-          <button type="submit" name="save_action" value="save_and_match" class="btn btn-primary flex-fill">Save &amp; View Matches</button>
+          <button type="submit" name="save_action" value="save_and_match" class="btn btn-primary flex-fill">Save &amp; View Private + Gov Analysis</button>
         </div>
       </div>
 

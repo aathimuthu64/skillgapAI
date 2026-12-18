@@ -27,21 +27,48 @@
 </div>
 
 <!-- Separate Tabs for Each Government Exam Authority -->
-<div class="card p-3 mb-4">
+<div class="card p-3 mb-3">
   <div class="small fw-bold text-primary mb-2">Select Exam Portal / Recruitment Board:</div>
   <div class="d-flex flex-wrap gap-2">
-    <a href="{{ url_for('jobs.government_list', view=view, portal='All') }}"
+    <a href="{{ url_for('jobs.government_list', view=view, portal='All', elig_tab=elig_tab) }}"
        class="btn btn-sm {{ 'btn-primary' if selected_portal == 'All' else 'btn-outline-primary' }}">
       All Portals ({{ all_jobs_count }})
     </a>
     {% for t in portal_tabs %}
-    <a href="{{ url_for('jobs.government_list', view=view, portal=t.name) }}"
+    <a href="{{ url_for('jobs.government_list', view=view, portal=t.name, elig_tab=elig_tab) }}"
        class="btn btn-sm {{ 'btn-primary' if selected_portal == t.name else 'btn-outline-primary' }}">
       {{ t.name }} ({{ t.count }})
     </a>
     {% endfor %}
   </div>
 </div>
+
+{% if current_user.is_authenticated %}
+<!-- Section 3: Separate Eligibility Result Buckets -->
+<div class="card p-3 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span class="small fw-bold text-primary">Eligibility Groups (Qualification &amp; Official Rules Only):</span>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('jobs.government_list', view=view, portal=selected_portal, elig_tab='all') }}"
+         class="btn btn-sm {{ 'btn-primary' if elig_tab == 'all' else 'btn-outline-secondary' }}">
+        All ({{ bucket_counts.eligible + bucket_counts.potentially + bucket_counts.not_eligible }})
+      </a>
+      <a href="{{ url_for('jobs.government_list', view=view, portal=selected_portal, elig_tab='eligible') }}"
+         class="btn btn-sm {{ 'btn-success' if elig_tab == 'eligible' else 'btn-outline-success' }}">
+        Eligible ({{ bucket_counts.eligible }})
+      </a>
+      <a href="{{ url_for('jobs.government_list', view=view, portal=selected_portal, elig_tab='potentially') }}"
+         class="btn btn-sm {{ 'btn-warning text-dark' if elig_tab == 'potentially' else 'btn-outline-secondary' }}">
+        Potentially Eligible / Verify ({{ bucket_counts.potentially }})
+      </a>
+      <a href="{{ url_for('jobs.government_list', view=view, portal=selected_portal, elig_tab='not_eligible') }}"
+         class="btn btn-sm {{ 'btn-danger' if elig_tab == 'not_eligible' else 'btn-outline-danger' }}">
+        Not Eligible ({{ bucket_counts.not_eligible }})
+      </a>
+    </div>
+  </div>
+</div>
+{% endif %}
 
 {% if current_user.is_authenticated and checked_job and checked_result %}
 <div class="card p-3 p-md-4 mb-4" id="eligibilityCheckerPanel">
@@ -104,19 +131,31 @@
         <div class="small text-muted mb-2">{{ gj.recruitment_name }} &bull; {{ gj.notification_number }}</div>
 
         <div class="small text-muted mb-3">
-          <div><strong>Qualification:</strong> {{ gj.educational_qualification }}</div>
-          <div><strong>Age:</strong> {{ gj.min_age }}–{{ gj.max_age }} yrs &bull; <strong>Last Date:</strong> {{ gj.application_last_date.strftime('%d %b %Y') }}</div>
-          <div><strong>Exam:</strong> {{ gj.exam_date.strftime('%d %b %Y') if gj.exam_date else 'Not Specified in Official Notification' }}</div>
-        </div>
-
-        <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center gap-2">
-          <div class="d-flex gap-2">
-            <a href="{{ url_for('jobs.government_detail', job_id=gj.id) }}" class="btn btn-sm btn-outline-primary">Details</a>
-            {% if current_user.is_authenticated %}
-              <a href="{{ url_for('jobs.government_list', view=view, portal=selected_portal, check_id=gj.id) }}#eligibilityCheckerPanel" class="btn btn-sm btn-moss">Check Eligibility</a>
+          <div>
+            <strong>Required Qualification:</strong> {{ gj.educational_qualification }}
+            {% if ev and ev.qualification_type %}
+              <span class="badge bg-light text-dark border ms-1">{{ ev.qualification_type }}</span>
             {% endif %}
           </div>
-          <a href="{{ gj.application_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">Official Link &nearr;</a>
+          {% if ev %}
+            <div><strong>Your Qualification:</strong> {{ ev.candidate_qualification }}</div>
+            <div><strong>Match Basis:</strong> <span class="text-dark fw-semibold">{{ ev.qualification_match_basis }}</span></div>
+            <div><strong>Eligibility Reason:</strong> {{ ev.summary_explanation }}</div>
+          {% endif %}
+          <div><strong>Age Limit:</strong> {{ gj.min_age }}–{{ gj.max_age }} yrs &bull; <strong>Vacancies:</strong> {{ gj.total_vacancies if gj.total_vacancies is not none else (gj.vacancies_display or 'Not Specified') }}</div>
+          <div><strong>Dates:</strong> Start {{ gj.application_start_date.strftime('%d %b %Y') }} &bull; Last Date <strong>{{ gj.application_last_date.strftime('%d %b %Y') }}</strong></div>
+          <div><strong>Exam:</strong> {{ gj.exam_date.strftime('%d %b %Y') if gj.exam_date else 'Not Specified in Official Notification' }} &bull; <strong>Selection:</strong> {{ gj.selection_process or 'See Official Notification' }}</div>
+        </div>
+
+        <div class="mt-auto pt-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div class="d-flex gap-2">
+            <a href="{{ url_for('jobs.government_detail', job_id=gj.id) }}" class="btn btn-sm btn-outline-primary">Details</a>
+            <a href="{{ gj.official_notification_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Notification &nearr;</a>
+            {% if current_user.is_authenticated %}
+              <a href="{{ url_for('jobs.government_list', view=view, portal=selected_portal, elig_tab=elig_tab, check_id=gj.id) }}#eligibilityCheckerPanel" class="btn btn-sm btn-moss">Check</a>
+            {% endif %}
+          </div>
+          <a href="{{ gj.application_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">Apply &nearr;</a>
         </div>
       </div>
     </div>

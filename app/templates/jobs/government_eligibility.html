@@ -75,7 +75,13 @@
         </span>
       </div>
 
-      <p class="small mb-3">{{ result.summary_explanation }}</p>
+      <p class="small mb-2">{{ result.summary_explanation }}</p>
+      {% if result.qualification_type or result.qualification_match_basis %}
+      <div class="small mb-3">
+        {% if result.qualification_type %}<span class="badge bg-light text-dark border me-1">Category: {{ result.qualification_type }}</span>{% endif %}
+        {% if result.qualification_match_basis %}<span class="text-muted"><strong>Match Basis:</strong> {{ result.qualification_match_basis }}</span>{% endif %}
+      </div>
+      {% endif %}
 
       <div class="table-responsive mb-3">
         <table class="table table-bordered align-middle small mb-0">

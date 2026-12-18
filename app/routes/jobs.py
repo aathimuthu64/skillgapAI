@@ -154,6 +154,7 @@ def _portal_group_for_job(gj: GovernmentJob) -> str:
 def government_list():
     view = (request.args.get("view") or "active").strip().lower()  # active | archived
     portal = (request.args.get("portal") or "All").strip()
+    elig_tab = (request.args.get("elig_tab") or "all").strip().lower()  # all | eligible | potentially | not_eligible
     q = (request.args.get("q") or "").strip()
     qualification = (request.args.get("qualification") or "").strip()
     board = (request.args.get("board") or "").strip()
@@ -304,6 +305,7 @@ def government_list():
     checked_job = None
     checked_result = None
 
+    bucket_counts = {"eligible": 0, "potentially": 0, "not_eligible": 0}
     if current_user.is_authenticated:
         saved_ids = {
             s.government_job_id
@@ -319,7 +321,20 @@ def government_list():
             ev = evaluate_government_eligibility(current_user, gj)
             eligibility_map[gj.id] = ev
             elig_counts[ev["status"]] = elig_counts.get(ev["status"], 0) + 1
+            if ev["status"] == "Eligible":
+                bucket_counts["eligible"] += 1
+            elif ev["status"] == "Not Eligible":
+                bucket_counts["not_eligible"] += 1
+            else:
+                bucket_counts["potentially"] += 1
+
             if eligible_only and ev["status"] not in ("Eligible", "Potentially Eligible"):
+                continue
+            if elig_tab == "eligible" and ev["status"] != "Eligible":
+                continue
+            if elig_tab == "potentially" and ev["status"] not in ("Potentially Eligible", "Manual Verification Required", "Needs More Information"):
+                continue
+            if elig_tab == "not_eligible" and ev["status"] != "Not Eligible":
                 continue
             filtered_jobs.append(gj)
         jobs = filtered_jobs
@@ -370,6 +385,8 @@ def government_list():
         sort_by=sort_by,
         eligibility_map=eligibility_map,
         elig_counts=elig_counts,
+        bucket_counts=bucket_counts,
+        elig_tab=elig_tab,
         eligible_only=eligible_only,
         checked_job=checked_job,
         checked_result=checked_result,
@@ -864,23 +881,17 @@ def government_eligibility(job_id=None):
 @jobs_bp.route("/jobs/skill-gap/<sector>/<int:job_id>", methods=["GET", "POST"])
 @login_required
 def skill_gap(sector="private", job_id=None):
-    private_jobs = PrivateJob.query.filter_by(vacancy_status="Open").order_by(PrivateJob.title).all()
-    gov_jobs = (
-        GovernmentJob.query.filter_by(is_archived=False, verification_status="Confirmed")
-        .order_by(GovernmentJob.post_name)
-        .all()
-    )
+    # Skill Gap analysis is strictly for Private Sector roles
+    if sector != "private":
+        return redirect(url_for("jobs.skill_gap"))
 
-    if sector == "government":
-        selected_job = db.get_or_404(GovernmentJob, job_id) if job_id else (gov_jobs[0] if gov_jobs else None)
-    else:
-        sector = "private"
-        selected_job = db.get_or_404(PrivateJob, job_id) if job_id else (private_jobs[0] if private_jobs else None)
+    private_jobs = PrivateJob.query.filter_by(vacancy_status="Open").order_by(PrivateJob.title).all()
+    selected_job = db.get_or_404(PrivateJob, job_id) if job_id else (private_jobs[0] if private_jobs else None)
 
     simulated_skills = []
     what_if_match = None
 
-    if request.method == "POST":
+    if request.method == "POST" and selected_job:
         action = request.form.get("action", "simulate")
         simulated_skills = [s.strip() for s in request.form.getlist("simulated_skills") if s.strip()]
 
@@ -906,39 +917,35 @@ def skill_gap(sector="private", job_id=None):
                 f"Confirmed & added to your verified profile: {', '.join(added) if added else 'already present'}.",
                 "success",
             )
-            return redirect(url_for("jobs.skill_gap", sector=sector, job_id=selected_job.id))
+            return redirect(url_for("jobs.skill_gap", sector="private", job_id=selected_job.id))
 
     if not selected_job:
-        flash("No jobs available for skill gap analysis.", "info")
+        flash("No private jobs available for skill gap analysis.", "info")
         return render_template(
             "jobs/skill_gap.html",
             private_jobs=private_jobs,
-            gov_jobs=gov_jobs,
             selected_job=None,
-            sector=sector,
+            sector="private",
             gap=None,
             baseline_match=None,
             what_if_match=None,
         )
 
-    gap = analyze_skill_gap(current_user, selected_job, sector=sector, extra_skills=simulated_skills)
-    baseline_match = None
-    if sector == "private":
-        weights = current_app.config.get("MATCH_WEIGHTS")
-        baseline_match = evaluate_private_job_match(current_user, selected_job, weights=weights)
-        if simulated_skills:
-            what_if_match = evaluate_private_job_match(
-                current_user, selected_job, weights=weights, extra_skills=simulated_skills
-            )
+    gap = analyze_skill_gap(current_user, selected_job, sector="private", extra_skills=simulated_skills)
+    weights = current_app.config.get("MATCH_WEIGHTS")
+    baseline_match = evaluate_private_job_match(current_user, selected_job, weights=weights)
+    if simulated_skills:
+        what_if_match = evaluate_private_job_match(
+            current_user, selected_job, weights=weights, extra_skills=simulated_skills
+        )
 
     # Save progress snapshot on clean GET (baseline, not temporary simulation)
     if request.method == "GET":
         last_rep = (
             SkillGapReport.query.filter_by(
                 user_id=current_user.id,
-                job_sector=sector,
-                private_job_id=selected_job.id if sector == "private" else None,
-                government_job_id=selected_job.id if sector == "government" else None,
+                job_sector="private",
+                private_job_id=selected_job.id,
             )
             .order_by(SkillGapReport.created_at.desc())
             .first()
@@ -947,9 +954,9 @@ def skill_gap(sector="private", job_id=None):
             db.session.add(
                 SkillGapReport(
                     user_id=current_user.id,
-                    job_sector=sector,
-                    private_job_id=selected_job.id if sector == "private" else None,
-                    government_job_id=selected_job.id if sector == "government" else None,
+                    job_sector="private",
+                    private_job_id=selected_job.id,
+                    government_job_id=None,
                     job_title_snapshot=gap["job_title"],
                     skill_match_percentage=gap["skill_match_percentage"],
                     matched_skills_json=json.dumps(gap["matched_skills"]),
@@ -962,9 +969,8 @@ def skill_gap(sector="private", job_id=None):
     return render_template(
         "jobs/skill_gap.html",
         private_jobs=private_jobs,
-        gov_jobs=gov_jobs,
         selected_job=selected_job,
-        sector=sector,
+        sector="private",
         gap=gap,
         baseline_match=baseline_match,
         what_if_match=what_if_match,

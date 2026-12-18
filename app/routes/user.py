@@ -158,6 +158,7 @@ def profile():
             else:
                 prof.date_of_birth = None
             prof.category = request.form.get("category") or "General"
+            prof.gender = (request.form.get("gender") or "").strip() or None
             prof.location = (request.form.get("location") or "").strip() or None
             prof.highest_qualification = (request.form.get("highest_qualification") or "").strip() or None
             prof.specialization = (request.form.get("specialization") or "").strip() or None
@@ -171,6 +172,7 @@ def profile():
             prof.preferred_job_sector = request.form.get("preferred_job_sector") or "Both"
             prof.career_interests = (request.form.get("career_interests") or "").strip() or None
             prof.has_community_certificate = bool(request.form.get("has_community_certificate"))
+            prof.has_ncl_certificate = bool(request.form.get("has_ncl_certificate"))
             prof.has_educational_certificates = bool(request.form.get("has_educational_certificates"))
             prof.summary = (request.form.get("summary") or "").strip() or None
             prof.is_verified = True

@@ -32,16 +32,28 @@
       </div>
       <div class="col-lg-5">
         {% if match_result %}
-        <div class="card bg-light p-3">
-          <div class="small fw-semibold text-muted">Your Compatibility Score</div>
+        <div class="card bg-light p-3 mb-3">
+          <div class="small fw-semibold text-muted">Private Job Compatibility ({{ match_result.suitability }})</div>
           <div class="fs-2 fw-bold text-primary">{{ match_result.match_score }}%
             <span class="badge fs-6 bg-{{ 'success' if match_result.match_category == 'Strong Match' else ('warning text-dark' if match_result.match_category == 'Partial Match' else 'secondary') }}">{{ match_result.match_category }}</span>
           </div>
           <p class="small text-muted mt-2">{{ match_result.reason }}</p>
-          <div class="small">
-            <strong>Matched:</strong> {{ match_result.matched_skills|join(', ') or 'None' }}<br>
-            <strong>Missing:</strong> {{ match_result.missing_skills|join(', ') or 'None' }}
+          <div class="small mb-2">
+            <strong>Matched Skills:</strong> {{ match_result.matched_skills|join(', ') or 'None' }}<br>
+            <strong>Missing Skills:</strong> {{ match_result.missing_skills|join(', ') or 'None' }}
           </div>
+          {% if match_result.ordered_factors %}
+          <details class="small mt-2 pt-2 border-top" open>
+            <summary class="fw-semibold text-primary">7-Factor Analysis Breakdown</summary>
+            <ul class="list-unstyled mt-2 mb-0">
+              {% for f in match_result.ordered_factors %}
+              <li class="py-1 border-bottom">
+                <strong>{{ f.step }}. {{ f.name }}:</strong> {{ f.score }}/{{ f.max }} ({{ f.status }})
+              </li>
+              {% endfor %}
+            </ul>
+          </details>
+          {% endif %}
         </div>
         {% else %}
         <div class="card bg-light p-3 small text-muted">Log in and upload your resume to see your personalized match score.</div>
@@ -71,7 +83,15 @@
     <div class="row g-4">
       <div class="col-lg-6">
         <ul class="list-group list-group-flush small">
-          <li class="list-group-item"><strong>Qualification:</strong> {{ job.educational_qualification }}</li>
+          <li class="list-group-item">
+            <strong>Qualification:</strong> {{ job.educational_qualification }}
+            {% if elig_result and elig_result.qualification_type %}
+              <span class="badge bg-light text-dark border ms-1">{{ elig_result.qualification_type }}</span>
+            {% endif %}
+          </li>
+          {% if elig_result and elig_result.qualification_match_basis %}
+          <li class="list-group-item"><strong>Qualification Match Basis:</strong> {{ elig_result.qualification_match_basis }}</li>
+          {% endif %}
           <li class="list-group-item"><strong>Age Limit:</strong> {{ job.min_age }} to {{ job.max_age }} yrs (Cutoff: {{ job.age_cutoff_date.strftime('%d-%b-%Y') if job.age_cutoff_date else 'Not Specified' }})</li>
           <li class="list-group-item"><strong>Category Relaxations:</strong> {% for k, v in job.get_category_relaxations().items() %}{% if v > 0 %}<span class="badge bg-light text-dark border me-1">{{ k }}: +{{ v }}y</span>{% endif %}{% endfor %}</li>
           <li class="list-group-item"><strong>Application Window:</strong> {{ job.application_start_date.strftime('%d %b %Y') }} to {{ job.application_last_date.strftime('%d %b %Y') }}</li>
