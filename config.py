@@ -28,6 +28,7 @@ class Config:
 
     # Session and CSRF protection
     WTF_CSRF_ENABLED = True
+    WTF_CSRF_SSL_STRICT = False
     REMEMBER_COOKIE_DURATION = timedelta(days=7)
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"

@@ -88,7 +88,7 @@ class UserProfile(db.Model):
     preferred_job_sector = db.Column(db.String(30), default="Both")
     career_interests = db.Column(db.Text)
     has_community_certificate = db.Column(db.Boolean, nullable=False, default=False)
-    has_ncl_certificate = db.Column(db.Boolean, nullable=False, default=False, server_default="0")
+    has_ncl_certificate = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     has_educational_certificates = db.Column(db.Boolean, nullable=False, default=True)
     is_verified = db.Column(db.Boolean, nullable=False, default=False)
     address = db.Column(db.String(300))
