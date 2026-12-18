@@ -1,240 +1,129 @@
 {% extends "base.html" %}
-{% block title %}Government Jobs &amp; Eligibility Checker | SkillGapAI{% endblock %}
+{% block title %}Government Jobs &amp; Eligibility | SkillGapAI{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
   <div>
-    <h3 class="fw-bold mb-1">Government Recruitment Intelligence &amp; Eligibility</h3>
-    <p class="text-muted mb-0">Verified official recruitments across UPSC, SSC, RRB, IBPS, TNPSC, Police, Universities &amp; PSUs (10th to PhD).</p>
+    <h3 class="fw-bold mb-1">Government Exam Portal</h3>
+    <p class="text-muted small mb-0">Every recruitment board is organized into its own tab and section below.</p>
   </div>
-  <div class="d-flex flex-wrap gap-2">
-    <a href="{{ url_for('jobs.government_exams') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-calendar-event me-1"></i> Exam Tracker</a>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('jobs.government_exams') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-calendar-event me-1"></i>Exam Tracker</a>
     {% if current_user.is_authenticated %}
-      <a href="{{ url_for('jobs.compare_government_jobs') }}" class="btn btn-sm btn-outline-dark"><i class="bi bi-columns-gap me-1"></i> Compare (2–4)</a>
-      <a href="{{ url_for('jobs.government_dashboard') }}" class="btn btn-sm btn-outline-success"><i class="bi bi-bell me-1"></i> Gov Hub &amp; Reminders</a>
-      <a href="{{ url_for('user.profile') }}" class="btn btn-sm btn-primary"><i class="bi bi-person-gear me-1"></i> Profile / DOB / Category</a>
+      <a href="{{ url_for('jobs.compare_government_jobs') }}" class="btn btn-sm btn-outline-secondary">Compare</a>
     {% endif %}
   </div>
 </div>
 
-<div class="alert alert-warning py-2 small mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-  <span><i class="bi bi-shield-check me-1"></i> Last verified on <strong>{{ today_dt.strftime('%d %b %Y') }} (IST)</strong>. Please check the official notification before applying.</span>
-  <span class="text-muted">Only confirmed official notifications are listed here.</span>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <ul class="nav nav-tabs mb-0">
+    <li class="nav-item">
+      <a class="nav-link {{ 'active fw-bold' if view != 'archived' }}" href="{{ url_for('jobs.government_list', view='active', portal=selected_portal) }}">Active ({{ active_count }})</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {{ 'active fw-bold' if view == 'archived' }}" href="{{ url_for('jobs.government_list', view='archived', portal=selected_portal) }}">Closed / Archived ({{ archived_count }})</a>
+    </li>
+  </ul>
+  <span class="small text-muted"><i class="bi bi-shield-check me-1"></i>Last verified {{ today_dt.strftime('%d %b %Y') }}. Always check the official notice.</span>
 </div>
 
-<ul class="nav nav-tabs mb-3">
-  <li class="nav-item">
-    <a class="nav-link {{ 'active fw-bold' if view != 'archived' }}" href="{{ url_for('jobs.government_list', view='active') }}">
-      <i class="bi bi-broadcast me-1"></i>Active Jobs ({{ active_count }})
-    </a>
-  </li>
-  <li class="nav-item">
-    <a class="nav-link {{ 'active fw-bold' if view == 'archived' }}" href="{{ url_for('jobs.government_list', view='archived') }}">
-      <i class="bi bi-archive me-1"></i>Archived / Expired Jobs ({{ archived_count }})
-    </a>
-  </li>
-</ul>
-
-{% if current_user.is_authenticated %}
-<div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-  <div class="small">
-    <strong>Your Profile Qualification:</strong>
-    <span class="badge bg-primary">{{ current_user.profile.highest_qualification if current_user.profile and current_user.profile.highest_qualification else 'Not Set' }}</span>
-    <span class="ms-2 text-muted">Category: <strong>{{ current_user.profile.category if current_user.profile else 'Not Set' }}</strong></span>
-  </div>
-  <div class="d-flex flex-wrap gap-2 small">
-    <span class="badge bg-success">Eligible: {{ elig_counts.get('Eligible', 0) }}</span>
-    <span class="badge bg-primary">Potentially Eligible: {{ elig_counts.get('Potentially Eligible', 0) }}</span>
-    <span class="badge bg-warning text-dark">Manual Verify: {{ elig_counts.get('Manual Verification Required', 0) }}</span>
-    <span class="badge bg-secondary">Needs Info: {{ elig_counts.get('Needs More Information', 0) }}</span>
-    <span class="badge bg-danger">Not Eligible: {{ elig_counts.get('Not Eligible', 0) }}</span>
-  </div>
-</div>
-{% endif %}
-
+<!-- Separate Tabs for Each Government Exam Authority -->
 <div class="card p-3 mb-4">
-  <form method="GET" class="row g-2 align-items-end">
-    <input type="hidden" name="view" value="{{ view }}">
-    <div class="col-md-3">
-      <label class="form-label small mb-1">Search Title, Dept, Notification #</label>
-      <input type="text" name="q" value="{{ request.args.get('q', '') }}" class="form-control form-control-sm" placeholder="Group 4, CHSL, UPSC, RRB...">
-    </div>
-    <div class="col-md-2">
-      <label class="form-label small mb-1">Board / Authority</label>
-      <select name="board" class="form-select form-select-sm">
-        <option value="">All Boards</option>
-        {% for b in ['TNPSC', 'SSC', 'RRB', 'UPSC', 'IBPS', 'SBI', 'TNUSRB', 'India Post', 'MeitY', 'ISRO', 'DRDO', 'NHPC'] %}
-          <option value="{{ b }}" {{ 'selected' if request.args.get('board') == b }}>{{ b }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-md-2">
-      <label class="form-label small mb-1">Qualification</label>
-      <select name="qualification" class="form-select form-select-sm">
-        <option value="">All (10th to PhD)</option>
-        <option value="10th" {{ 'selected' if request.args.get('qualification') == '10th' }}>10th / SSLC</option>
-        <option value="12th" {{ 'selected' if request.args.get('qualification') == '12th' }}>12th / HSC</option>
-        <option value="diploma" {{ 'selected' if request.args.get('qualification') == 'diploma' }}>ITI / Diploma</option>
-        <option value="any_degree" {{ 'selected' if request.args.get('qualification') == 'any_degree' }}>Any Degree</option>
-        <option value="cs_it" {{ 'selected' if request.args.get('qualification') == 'cs_it' }}>CS / IT / Engg</option>
-        <option value="postgraduate" {{ 'selected' if request.args.get('qualification') == 'postgraduate' }}>Postgraduate / PhD</option>
-      </select>
-    </div>
-    <div class="col-md-2">
-      <label class="form-label small mb-1">Category / Type</label>
-      <select name="exam_category" class="form-select form-select-sm">
-        <option value="">All Categories</option>
-        {% for ec in ['Central Government', 'Tamil Nadu Government', 'Railway', 'SSC', 'UPSC', 'Banking', 'Police', 'Teaching', 'Technical Jobs', 'Non-Technical Jobs'] %}
-          <option value="{{ ec }}" {{ 'selected' if request.args.get('exam_category') == ec }}>{{ ec }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-md-3">
-      <label class="form-label small mb-1">Sort By</label>
-      <select name="sort" class="form-select form-select-sm">
-        <option value="closing_soon" {{ 'selected' if sort_by == 'closing_soon' }}>Closing Soon</option>
-        <option value="latest" {{ 'selected' if sort_by == 'latest' }}>Latest Notification</option>
-        <option value="upcoming_exam" {{ 'selected' if sort_by == 'upcoming_exam' }}>Upcoming Exam Date</option>
-        <option value="highest_salary" {{ 'selected' if sort_by == 'highest_salary' }}>Highest Salary</option>
-        <option value="vacancies" {{ 'selected' if sort_by == 'vacancies' }}>Number of Vacancies</option>
-      </select>
-    </div>
-
-    <div class="col-md-2">
-      <label class="form-label small mb-1">State / Location</label>
-      <input type="text" name="state" value="{{ request.args.get('state', '') }}" class="form-control form-control-sm" placeholder="All India, Tamil Nadu">
-    </div>
-    <div class="col-md-2">
-      <label class="form-label small mb-1">App Status</label>
-      <select name="status" class="form-select form-select-sm">
-        <option value="All" {{ 'selected' if selected_status == 'All' }}>All Statuses</option>
-        {% for st in ['Application Open', 'Closing Soon', 'Upcoming', 'Exam Scheduled', 'Admit Card Released', 'Postponed', 'Cancelled', 'Application Closed'] %}
-          <option value="{{ st }}" {{ 'selected' if selected_status == st }}>{{ st }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-md-2">
-      <label class="form-label small mb-1">Min Salary (₹)</label>
-      <input type="number" name="min_salary" value="{{ request.args.get('min_salary', '') }}" class="form-control form-control-sm" placeholder="e.g. 30000">
-    </div>
-    <div class="col-md-2">
-      <label class="form-label small mb-1">Deadline Within</label>
-      <select name="deadline_days" class="form-select form-select-sm">
-        <option value="">Any Deadline</option>
-        <option value="7" {{ 'selected' if request.args.get('deadline_days') == '7' }}>Next 7 Days</option>
-        <option value="15" {{ 'selected' if request.args.get('deadline_days') == '15' }}>Next 15 Days</option>
-        <option value="30" {{ 'selected' if request.args.get('deadline_days') == '30' }}>Next 30 Days</option>
-      </select>
-    </div>
-    <div class="col-md-2">
-      <label class="form-label small mb-1">Age / Category</label>
-      <div class="input-group input-group-sm">
-        <input type="number" name="age" value="{{ request.args.get('age', '') }}" class="form-control" placeholder="Age">
-        <select name="category" class="form-select">
-          <option value="">Cat</option>
-          {% for cat in ['General', 'OBC', 'BC', 'MBC', 'SC', 'ST', 'EWS', 'PwD'] %}
-            <option value="{{ cat }}" {{ 'selected' if request.args.get('category') == cat }}>{{ cat }}</option>
-          {% endfor %}
-        </select>
-      </div>
-    </div>
-    <div class="col-md-2 d-flex flex-column justify-content-end gap-1">
-      {% if current_user.is_authenticated %}
-      <div class="form-check">
-        <input class="form-check-input" type="checkbox" name="eligible_only" value="1" id="eligOnly" {{ 'checked' if eligible_only }}>
-        <label class="form-check-label small fw-semibold" for="eligOnly">Eligible Jobs Only</label>
-      </div>
-      {% endif %}
-      <button type="submit" class="btn btn-sm btn-primary w-100">Apply Filters</button>
-    </div>
-  </form>
+  <div class="small fw-bold text-primary mb-2">Select Exam Portal / Recruitment Board:</div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('jobs.government_list', view=view, portal='All') }}"
+       class="btn btn-sm {{ 'btn-primary' if selected_portal == 'All' else 'btn-outline-primary' }}">
+      All Portals ({{ all_jobs_count }})
+    </a>
+    {% for t in portal_tabs %}
+    <a href="{{ url_for('jobs.government_list', view=view, portal=t.name) }}"
+       class="btn btn-sm {{ 'btn-primary' if selected_portal == t.name else 'btn-outline-primary' }}">
+      {{ t.name }} ({{ t.count }})
+    </a>
+    {% endfor %}
+  </div>
 </div>
 
 {% if current_user.is_authenticated and checked_job and checked_result %}
-<div class="card p-4 mb-4 border-primary-subtle" id="eligibilityCheckerPanel">
-  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+<div class="card p-3 p-md-4 mb-4" id="eligibilityCheckerPanel">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
     <div>
-      <span class="badge bg-primary">Inline Deterministic Checker</span>
-      <span class="badge bg-info text-dark ms-1">{{ checked_job.notification_number }}</span>
-      <h5 class="fw-bold mt-2 mb-0">{{ checked_job.post_name }} &mdash; <span class="text-muted fw-normal">{{ checked_job.department }}</span></h5>
+      <span class="small text-muted fw-semibold">Eligibility Result for:</span>
+      <h5 class="fw-bold mb-0">{{ checked_job.post_name }} <span class="small fw-normal text-muted">({{ checked_job.notification_number }})</span></h5>
     </div>
     <span class="badge fs-6 px-3 py-2 bg-{{ 'success' if checked_result.status in ['Eligible', 'Potentially Eligible'] else ('danger' if checked_result.status == 'Not Eligible' else ('secondary' if checked_result.status == 'Needs More Information' else 'warning text-dark')) }}">
       {{ checked_result.status }}
     </span>
   </div>
-  <p class="small mb-3">{{ checked_result.summary_explanation }}</p>
-  <div class="table-responsive">
-    <table class="table table-bordered table-sm align-middle small mb-2">
-      <thead class="table-light">
-        <tr><th>Condition</th><th>Official Requirement</th><th>Your Profile Info</th><th>Status</th><th>Explanation</th></tr>
-      </thead>
-      <tbody>
-        {% for chk in checked_result.checks %}
-        <tr>
-          <td class="fw-semibold">{{ chk.condition }}</td>
-          <td>{{ chk.official_requirement }}</td>
-          <td>{{ chk.user_provided }}</td>
-          <td><span class="badge bg-{{ 'success' if chk.match_status.startswith('Matched') else ('danger' if chk.match_status == 'Failed' else ('secondary' if chk.match_status == 'Missing Info' else 'warning text-dark')) }}">{{ chk.match_status }}</span></td>
-          <td>{{ chk.explanation }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small">
-    <span class="text-muted"><i class="bi bi-info-circle me-1"></i>{{ checked_result.disclaimer }}</span>
-    <div class="d-flex gap-2">
-      <a href="{{ url_for('jobs.government_eligibility', job_id=checked_job.id) }}" class="btn btn-sm btn-primary">Full Eligibility Report</a>
-      <a href="{{ checked_job.official_notification_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">Official Portal</a>
+  <p class="small mb-2">{{ checked_result.summary_explanation }}</p>
+  <details>
+    <summary class="small fw-semibold text-primary">View condition-by-condition breakdown</summary>
+    <div class="table-responsive mt-2">
+      <table class="table table-bordered table-sm align-middle small mb-0">
+        <thead class="table-light">
+          <tr><th>Condition</th><th>Required</th><th>Your Info</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {% for chk in checked_result.checks %}
+          <tr>
+            <td class="fw-semibold">{{ chk.condition }}</td>
+            <td>{{ chk.official_requirement }}</td>
+            <td>{{ chk.user_provided }}</td>
+            <td><span class="badge bg-{{ 'success' if chk.match_status.startswith('Matched') else ('danger' if chk.match_status == 'Failed' else ('secondary' if chk.match_status == 'Missing Info' else 'warning text-dark')) }}">{{ chk.match_status }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
-  </div>
+  </details>
 </div>
 {% endif %}
 
-<div class="row g-3">
-  {% for gj in jobs %}
-  {% set ev = eligibility_map.get(gj.id) %}
-  <div class="col-lg-6">
-    <div class="card p-4 h-100 {{ 'border-primary border-2' if checked_job and checked_job.id == gj.id }}">
-      <div class="d-flex justify-content-between align-items-start mb-2 gap-1 flex-wrap">
-        <div class="d-flex gap-1 flex-wrap">
-          <span class="badge bg-info text-dark">{{ gj.notification_number }}</span>
-          <span class="badge bg-{{ 'secondary' if gj.is_archived else ('warning text-dark' if gj.recruitment_status == 'Closing Soon' else ('danger' if gj.recruitment_status == 'Cancelled' else 'success')) }}">{{ gj.recruitment_status }}</span>
-          {% if gj.exam_category %}<span class="badge bg-light text-dark border">{{ gj.exam_category }}</span>{% endif %}
-        </div>
-        <div class="d-flex gap-1">
+{% for sec in visible_sections %}
+<section class="mb-4">
+  <div class="d-flex justify-content-between align-items-center px-3 py-2 mb-3 rounded-3 border" style="background-color: var(--surface-soft);">
+    <h5 class="fw-bold mb-0"><i class="bi bi-bank me-2"></i>{{ sec.name }}</h5>
+    <span class="badge bg-primary">{{ sec.jobs|length }} Exam{{ 's' if sec.jobs|length != 1 else '' }}</span>
+  </div>
+
+  <div class="row g-3">
+    {% for gj in sec.jobs %}
+    {% set ev = eligibility_map.get(gj.id) %}
+    <div class="col-lg-6">
+      <div class="card p-4 h-100 {{ 'border-primary border-2' if checked_job and checked_job.id == gj.id }}">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div>
+            <span class="badge bg-light text-primary border">{{ gj.recruitment_board or gj.department }}</span>
+            <span class="badge bg-{{ 'secondary' if gj.is_archived else ('warning text-dark' if gj.recruitment_status == 'Closing Soon' else ('danger' if gj.recruitment_status == 'Cancelled' else 'success')) }}">{{ gj.recruitment_status }}</span>
+          </div>
           {% if ev %}
-            <span class="badge bg-{{ 'success' if ev.status in ['Eligible', 'Potentially Eligible'] else ('danger' if ev.status == 'Not Eligible' else ('secondary' if ev.status == 'Needs More Information' else 'warning text-dark')) }}">
-              {{ ev.status }}
-            </span>
-          {% else %}
-            <span class="badge bg-success-subtle text-success border border-success-subtle">{{ gj.verification_status }}</span>
+            <span class="badge bg-{{ 'success' if ev.status in ['Eligible', 'Potentially Eligible'] else ('danger' if ev.status == 'Not Eligible' else ('secondary' if ev.status == 'Needs More Information' else 'warning text-dark')) }}">{{ ev.status }}</span>
           {% endif %}
         </div>
-      </div>
-      <h5 class="fw-bold mb-1"><a href="{{ url_for('jobs.government_detail', job_id=gj.id) }}" class="text-decoration-none">{{ gj.post_name }}</a></h5>
-      <div class="small text-muted mb-2">{{ gj.recruitment_name }} &bull; {{ gj.department }}</div>
-      <ul class="small ps-3 mb-3">
-        <li><strong>Qualification:</strong> {{ gj.educational_qualification }}</li>
-        <li><strong>Vacancies:</strong> {{ gj.total_vacancies if gj.total_vacancies is not none else (gj.vacancies_display or 'Not Specified in Official Notification') }} &bull; <strong>Age:</strong> {{ gj.min_age }}–{{ gj.max_age }} yrs (Cutoff: {{ gj.age_cutoff_date.strftime('%d-%b-%Y') if gj.age_cutoff_date else 'Not Specified' }})</li>
-        <li><strong>Apply Window:</strong> {{ gj.application_start_date.strftime('%d %b %Y') }} to {{ gj.application_last_date.strftime('%d %b %Y') }} &bull; <strong>Exam:</strong> {{ gj.exam_date.strftime('%d %b %Y') if gj.exam_date else 'Not Specified in Official Notification' }}</li>
-        <li><strong>Location &amp; Pay:</strong> {{ gj.location }} &bull; {{ gj.salary_pay_level or 'Not Specified in Official Notification' }}</li>
-      </ul>
-      <div class="mt-auto pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2 small">
-        <span class="text-muted">
-          <a href="{{ gj.official_notification_url }}" target="_blank" rel="noopener">{{ gj.source }}</a>
-          &bull; Verified {{ gj.last_verified_at.strftime('%d %b') if gj.last_verified_at else gj.last_verified_date.strftime('%d %b') }}
-        </span>
-        <div class="d-flex flex-wrap gap-1">
-          <a href="{{ url_for('jobs.government_detail', job_id=gj.id) }}" class="btn btn-sm btn-outline-primary">Details</a>
-          {% if current_user.is_authenticated %}
-            <a href="{{ url_for('jobs.government_list', view=view, check_id=gj.id, q=request.args.get('q', ''), board=request.args.get('board', ''), qualification=request.args.get('qualification', ''), eligible_only='1' if eligible_only else '') }}#eligibilityCheckerPanel" class="btn btn-sm btn-primary">Check Eligibility</a>
-          {% endif %}
+
+        <h5 class="fw-bold mb-1"><a href="{{ url_for('jobs.government_detail', job_id=gj.id) }}" class="text-decoration-none">{{ gj.post_name }}</a></h5>
+        <div class="small text-muted mb-2">{{ gj.recruitment_name }} &bull; {{ gj.notification_number }}</div>
+
+        <div class="small text-muted mb-3">
+          <div><strong>Qualification:</strong> {{ gj.educational_qualification }}</div>
+          <div><strong>Age:</strong> {{ gj.min_age }}–{{ gj.max_age }} yrs &bull; <strong>Last Date:</strong> {{ gj.application_last_date.strftime('%d %b %Y') }}</div>
+          <div><strong>Exam:</strong> {{ gj.exam_date.strftime('%d %b %Y') if gj.exam_date else 'Not Specified in Official Notification' }}</div>
+        </div>
+
+        <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center gap-2">
+          <div class="d-flex gap-2">
+            <a href="{{ url_for('jobs.government_detail', job_id=gj.id) }}" class="btn btn-sm btn-outline-primary">Details</a>
+            {% if current_user.is_authenticated %}
+              <a href="{{ url_for('jobs.government_list', view=view, portal=selected_portal, check_id=gj.id) }}#eligibilityCheckerPanel" class="btn btn-sm btn-moss">Check Eligibility</a>
+            {% endif %}
+          </div>
+          <a href="{{ gj.application_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">Official Link &nearr;</a>
         </div>
       </div>
     </div>
+    {% endfor %}
   </div>
-  {% else %}
-  <div class="col-12"><div class="card p-5 text-center text-muted">No confirmed government notifications match your current filters.</div></div>
-  {% endfor %}
-</div>
+</section>
+{% else %}
+<div class="card p-5 text-center text-muted">No government exams found in this section.</div>
+{% endfor %}
 {% endblock %}

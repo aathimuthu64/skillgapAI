@@ -3,113 +3,63 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
   <div>
-    <h3 class="fw-bold mb-1">Current Government Exam Tracker &amp; Calendar</h3>
-    <p class="text-muted mb-0">Official application windows, confirmed exam dates, admit card, answer key &amp; result schedules.</p>
+    <h3 class="fw-bold mb-1">Government Exam Tracker</h3>
+    <p class="text-muted small mb-0">View exams organized by separate recruitment portals and calendar dates.</p>
   </div>
   <div class="d-flex gap-2">
-    <a href="{{ url_for('jobs.government_list') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-briefcase me-1"></i> Active Gov Jobs</a>
+    <a href="{{ url_for('jobs.government_list') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-bank me-1"></i> Exam Portal</a>
     {% if current_user.is_authenticated %}
-      <a href="{{ url_for('jobs.government_dashboard') }}" class="btn btn-sm btn-outline-success"><i class="bi bi-bell me-1"></i> Reminders &amp; Hub</a>
+      <a href="{{ url_for('jobs.government_dashboard') }}" class="btn btn-sm btn-moss"><i class="bi bi-bell me-1"></i> Reminders</a>
     {% endif %}
   </div>
 </div>
 
-<div class="alert alert-warning py-2 small mb-3">
-  <i class="bi bi-shield-check me-1"></i> Last verified on <strong>{{ today_dt.strftime('%d %b %Y') }} (IST)</strong>. Only confirmed official dates are displayed on the calendar; unannounced exam dates are never guessed.
+<div class="card p-2 px-3 small mb-3 bg-light">
+  <i class="bi bi-shield-check me-1"></i> Last verified on <strong>{{ today_dt.strftime('%d %b %Y') }} (IST)</strong>. Only confirmed official dates are shown.
 </div>
 
+<!-- Separate Portal Tabs inside Exam Tracker -->
 <div class="card p-3 mb-4">
-  <form method="GET" class="row g-2 align-items-end">
-    <input type="hidden" name="month" value="{{ '%04d-%02d'|format(year_num, month_num) }}">
-    <div class="col-md-5">
-      <label class="form-label small mb-1">Recruitment Category / Sector</label>
-      <select name="category" class="form-select form-select-sm">
-        {% for cat in exam_categories %}
-          <option value="{{ cat }}" {{ 'selected' if selected_category == cat }}>{{ cat }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-md-5">
-      <label class="form-label small mb-1">Recruitment / Exam Stage</label>
-      <select name="status" class="form-select form-select-sm">
-        <option value="All" {{ 'selected' if selected_status == 'All' }}>All Stages</option>
-        {% for st in ['Upcoming', 'Application Open', 'Closing Soon', 'Admit Card Released', 'Exam Scheduled', 'Exam Completed', 'Result Published', 'Postponed', 'Cancelled'] %}
-          <option value="{{ st }}" {{ 'selected' if selected_status == st }}>{{ st }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-md-2">
-      <button type="submit" class="btn btn-sm btn-primary w-100">Filter Exams</button>
-    </div>
-  </form>
-</div>
-
-<div class="card p-3 mb-4">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h5 class="fw-bold mb-0"><i class="bi bi-calendar3 text-primary me-2"></i>{{ month_label }} Official Schedule</h5>
-    <div class="btn-group btn-group-sm">
-      <a class="btn btn-outline-secondary" href="{{ url_for('jobs.government_exams', category=selected_category, status=selected_status, month=prev_month) }}">&laquo; Prev</a>
-      <a class="btn btn-outline-primary" href="{{ url_for('jobs.government_exams', category=selected_category, status=selected_status) }}">Today</a>
-      <a class="btn btn-outline-secondary" href="{{ url_for('jobs.government_exams', category=selected_category, status=selected_status, month=next_month) }}">Next &raquo;</a>
-    </div>
-  </div>
-  <div class="table-responsive">
-    <table class="table table-bordered table-sm align-top small mb-0">
-      <thead class="table-light text-center">
-        <tr><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr>
-      </thead>
-      <tbody>
-        {% for week in cal_weeks %}
-        <tr>
-          {% for day in week %}
-          {% set iso = day.isoformat() %}
-          {% set day_events = events_by_day.get(iso, []) %}
-          <td style="width:14.28%; min-height:92px;" class="{{ 'bg-light text-muted' if day.month != month_num else '' }} {{ 'border-primary border-2' if day == today_dt else '' }}">
-            <div class="d-flex justify-content-between mb-1">
-              <strong class="{{ 'text-primary' if day == today_dt else '' }}">{{ day.day }}</strong>
-              {% if day_events %}<span class="badge bg-primary-subtle text-primary">{{ day_events|length }}</span>{% endif %}
-            </div>
-            {% for ev in day_events[:3] %}
-              <div class="mb-1">
-                <a href="{{ url_for('jobs.government_detail', job_id=ev.job.id) }}" class="badge text-decoration-none bg-{{ ev.badge }} text-wrap text-start d-block">
-                  {{ ev.event_type }}: {{ ev.job.notification_number[:14] }}
-                </a>
-              </div>
-            {% endfor %}
-            {% if day_events|length > 3 %}
-              <div class="text-muted" style="font-size:0.7rem;">+{{ day_events|length - 3 }} more</div>
-            {% endif %}
-          </td>
-          {% endfor %}
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="small fw-bold text-primary mb-2">Exam Authority Tabs:</div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('jobs.government_exams', portal='All', month='%04d-%02d'|format(year_num, month_num)) }}"
+       class="btn btn-sm {{ 'btn-primary' if selected_portal == 'All' else 'btn-outline-primary' }}">
+      All Portals
+    </a>
+    {% for t in portal_tabs %}
+    <a href="{{ url_for('jobs.government_exams', portal=t.name, month='%04d-%02d'|format(year_num, month_num)) }}"
+       class="btn btn-sm {{ 'btn-primary' if selected_portal == t.name else 'btn-outline-primary' }}">
+      {{ t.name }} ({{ t.count }})
+    </a>
+    {% endfor %}
   </div>
 </div>
 
-<div class="card p-3">
-  <h5 class="fw-bold mb-3"><i class="bi bi-list-check text-primary me-2"></i>All Tracked Official Notifications ({{ jobs|length }})</h5>
+<!-- Separate Exam Sections per Authority -->
+{% for sec in exam_sections %}
+<div class="card p-3 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h5 class="fw-bold mb-0"><i class="bi bi-list-check me-2"></i>{{ sec.name }}</h5>
+    <span class="badge bg-primary">{{ sec.jobs|length }}</span>
+  </div>
   <div class="table-responsive">
-    <table class="table table-hover align-middle small">
+    <table class="table table-hover align-middle small mb-0">
       <thead class="table-light">
         <tr>
-          <th>Notification &amp; Post</th>
-          <th>Category / Board</th>
-          <th>App Start &amp; Closing</th>
-          <th>Exam / Admit Card / Result Dates</th>
+          <th>Exam &amp; Post</th>
+          <th>App Start &amp; Close</th>
+          <th>Exam / Key / Result Dates</th>
           <th>Status</th>
           <th>Official Source</th>
         </tr>
       </thead>
       <tbody>
-        {% for gj in jobs %}
+        {% for gj in sec.jobs %}
         <tr>
           <td>
             <a href="{{ url_for('jobs.government_detail', job_id=gj.id) }}" class="fw-bold text-decoration-none">{{ gj.recruitment_name }}</a>
             <div class="text-muted">{{ gj.post_name }} &bull; <code>{{ gj.notification_number }}</code></div>
           </td>
-          <td>{{ gj.exam_category or 'Government' }}<div class="text-muted">{{ gj.recruitment_board or gj.department }}</div></td>
           <td>
             <div><strong>Open:</strong> {{ gj.application_start_date.strftime('%d %b %Y') }}</div>
             <div><strong>Close:</strong> {{ gj.application_last_date.strftime('%d %b %Y') }}</div>
@@ -124,15 +74,56 @@
             <span class="badge bg-{{ 'secondary' if gj.is_archived else ('warning text-dark' if gj.recruitment_status in ['Closing Soon', 'Postponed'] else ('danger' if gj.recruitment_status == 'Cancelled' else 'success')) }}">{{ gj.recruitment_status }}</span>
           </td>
           <td>
-            <a href="{{ gj.official_notification_url }}" target="_blank" rel="noopener">{{ gj.source }}</a>
-            <div class="text-muted">Verified {{ gj.last_verified_at.strftime('%d %b %Y') if gj.last_verified_at else gj.last_verified_date.strftime('%d %b %Y') }}</div>
+            <a href="{{ gj.official_notification_url }}" target="_blank" rel="noopener">{{ gj.source }} &nearr;</a>
           </td>
         </tr>
-        {% else %}
-        <tr><td colspan="6" class="text-center text-muted py-4">No confirmed notifications match the selected exam filters.</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
+{% else %}
+<div class="card p-4 text-center text-muted mb-4">No confirmed notifications in this tab.</div>
+{% endfor %}
+
+<details class="card p-3">
+  <summary class="fw-bold text-primary"><i class="bi bi-calendar3 me-2"></i>{{ month_label }} Calendar View</summary>
+  <div class="d-flex justify-content-end my-2">
+    <div class="btn-group btn-group-sm">
+      <a class="btn btn-outline-secondary" href="{{ url_for('jobs.government_exams', portal=selected_portal, month=prev_month) }}">&laquo; Prev</a>
+      <a class="btn btn-outline-primary" href="{{ url_for('jobs.government_exams', portal=selected_portal) }}">Today</a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('jobs.government_exams', portal=selected_portal, month=next_month) }}">Next &raquo;</a>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-bordered table-sm align-top small mb-0">
+      <thead class="table-light text-center">
+        <tr><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr>
+      </thead>
+      <tbody>
+        {% for week in cal_weeks %}
+        <tr>
+          {% for day in week %}
+          {% set iso = day.isoformat() %}
+          {% set day_events = events_by_day.get(iso, []) %}
+          <td style="width:14.28%; min-height:85px;" class="{{ 'bg-light text-muted' if day.month != month_num else '' }} {{ 'border-primary border-2' if day == today_dt else '' }}">
+            <div class="d-flex justify-content-between mb-1">
+              <strong class="{{ 'text-primary' if day == today_dt else '' }}">{{ day.day }}</strong>
+              {% if day_events %}<span class="badge bg-primary">{{ day_events|length }}</span>{% endif %}
+            </div>
+            {% for ev in day_events[:3] %}
+              <div class="mb-1">
+                <a href="{{ url_for('jobs.government_detail', job_id=ev.job.id) }}" class="badge text-decoration-none bg-{{ ev.badge }} text-wrap text-start d-block">
+                  {{ ev.event_type }}: {{ ev.job.notification_number[:14] }}
+                </a>
+              </div>
+            {% endfor %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
 {% endblock %}

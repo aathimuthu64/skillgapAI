@@ -110,9 +110,50 @@ def sync_live_jobs():
     return redirect(url_for("jobs.private_list"))
 
 
+PORTAL_GROUP_ORDER = [
+    "TNPSC",
+    "SSC",
+    "RRB (Railway)",
+    "UPSC",
+    "Banking",
+    "Police & Defence",
+    "Tech & Space (ISRO / DRDO / MeitY / NIC)",
+    "PSUs & India Post",
+    "Universities & Research",
+]
+
+
+def _portal_group_for_job(gj: GovernmentJob) -> str:
+    board = (gj.recruitment_board or "").upper()
+    nnum = (gj.notification_number or "").upper()
+    cat = (gj.exam_category or "").lower()
+    dept = (gj.department or "").lower()
+
+    if "TNPSC" in board or "TNPSC" in nnum:
+        return "TNPSC"
+    if "TNUSRB" in board or "TNUSRB" in nnum or cat == "police" or "ARMY" in nnum or "GD" in nnum:
+        return "Police & Defence"
+    if "SSC" in board or "SSC" in nnum:
+        return "SSC"
+    if "RRB" in board or "RRB" in nnum or cat == "railway":
+        return "RRB (Railway)"
+    if "UPSC" in board or "UPSC" in nnum or cat == "upsc":
+        return "UPSC"
+    if cat == "banking" or any(k in board or k in nnum for k in ("IBPS", "SBI", "BOB", "EXIM", "IPPB", "BANK")):
+        return "Banking"
+    if any(k in board or k in nnum for k in ("ISRO", "DRDO", "MEITY", "NIC", "NIELIT", "CERT-IN")):
+        return "Tech & Space (ISRO / DRDO / MeitY / NIC)"
+    if "INSTITUTE" in board.upper() or "UNIVERSITY" in board.upper() or any(k in dept for k in ("csir", "iiit", "manit", "university")):
+        return "Universities & Research"
+    if "NHPC" in board or "PSU" in board or "POST" in board or "INDIAPOST" in nnum:
+        return "PSUs & India Post"
+    return gj.recruitment_board or "Other Government Portals"
+
+
 @jobs_bp.route("/jobs/government")
 def government_list():
     view = (request.args.get("view") or "active").strip().lower()  # active | archived
+    portal = (request.args.get("portal") or "All").strip()
     q = (request.args.get("q") or "").strip()
     qualification = (request.args.get("qualification") or "").strip()
     board = (request.args.get("board") or "").strip()
@@ -291,9 +332,35 @@ def government_list():
         if checked_job:
             checked_result = eligibility_map.get(checked_job.id) or evaluate_government_eligibility(current_user, checked_job)
 
+    # Group jobs by dedicated exam/recruitment portal for separate tabs & sections
+    grouped_map: dict[str, list[GovernmentJob]] = {}
+    for gj in jobs:
+        grp = _portal_group_for_job(gj)
+        grouped_map.setdefault(grp, []).append(gj)
+
+    portal_tabs = []
+    for grp in PORTAL_GROUP_ORDER:
+        if grp in grouped_map:
+            portal_tabs.append({"name": grp, "count": len(grouped_map[grp])})
+    for grp in sorted(grouped_map):
+        if grp not in PORTAL_GROUP_ORDER:
+            portal_tabs.append({"name": grp, "count": len(grouped_map[grp])})
+
+    if portal != "All" and portal in grouped_map:
+        visible_sections = [{"name": portal, "jobs": grouped_map[portal]}]
+        display_jobs = grouped_map[portal]
+    else:
+        portal = "All"
+        visible_sections = [{"name": t["name"], "jobs": grouped_map[t["name"]]} for t in portal_tabs]
+        display_jobs = jobs
+
     return render_template(
         "jobs/government_list.html",
-        jobs=jobs,
+        jobs=display_jobs,
+        all_jobs_count=len(jobs),
+        portal_tabs=portal_tabs,
+        selected_portal=portal,
+        visible_sections=visible_sections,
         view=view,
         active_count=active_count,
         archived_count=archived_count,
@@ -313,6 +380,7 @@ def government_list():
 @jobs_bp.route("/jobs/government/exams")
 def government_exams():
     category = (request.args.get("category") or "All").strip()
+    portal = (request.args.get("portal") or "All").strip()
     event_status = (request.args.get("status") or "All").strip()
     month_param = (request.args.get("month") or "").strip()
 
@@ -349,6 +417,21 @@ def government_exams():
         GovernmentJob.exam_date.asc(),
         GovernmentJob.application_last_date.asc(),
     ).all()
+
+    exam_grouped: dict[str, list[GovernmentJob]] = {}
+    for gj in jobs:
+        exam_grouped.setdefault(_portal_group_for_job(gj), []).append(gj)
+    portal_tabs = [{"name": g, "count": len(exam_grouped[g])} for g in PORTAL_GROUP_ORDER if g in exam_grouped]
+    for g in sorted(exam_grouped):
+        if g not in PORTAL_GROUP_ORDER:
+            portal_tabs.append({"name": g, "count": len(exam_grouped[g])})
+
+    if portal != "All" and portal in exam_grouped:
+        jobs = exam_grouped[portal]
+        exam_sections = [{"name": portal, "jobs": jobs}]
+    else:
+        portal = "All"
+        exam_sections = [{"name": t["name"], "jobs": exam_grouped[t["name"]]} for t in portal_tabs]
 
     events_by_day: dict[str, list[dict]] = {}
     all_events = []
@@ -406,6 +489,9 @@ def government_exams():
         prev_month=f"{prev_m[0]:04d}-{prev_m[1]:02d}",
         next_month=f"{next_m[0]:04d}-{next_m[1]:02d}",
         selected_category=category,
+        selected_portal=portal,
+        portal_tabs=portal_tabs,
+        exam_sections=exam_sections,
         selected_status=event_status,
         exam_categories=exam_categories,
         today_dt=today,

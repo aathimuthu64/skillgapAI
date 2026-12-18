@@ -85,6 +85,38 @@ def dashboard():
 
     top_chart_labels = [x["job"].title[:24] for x in evaluated_private[:5]]
     top_chart_scores = [x["result"]["match_score"] for x in evaluated_private[:5]]
+    private_matched_count = sum(1 for x in evaluated_private if x["result"]["match_score"] >= 60)
+
+    missing_freq = {}
+    for item in evaluated_private[:10]:
+        for sk in item["result"]["missing_skills"]:
+            missing_freq[sk] = missing_freq.get(sk, 0) + 1
+    top_missing_skills = [k for k, _ in sorted(missing_freq.items(), key=lambda x: x[1], reverse=True)[:6]]
+
+    from app.services.gov_lifecycle_service import today_ist
+    today = today_ist()
+    upcoming_deadlines = []
+    for gj in open_gov:
+        if gj.application_last_date and gj.application_last_date >= today:
+            upcoming_deadlines.append({
+                "title": gj.post_name,
+                "org": gj.recruitment_board or gj.department,
+                "deadline": gj.application_last_date,
+                "url": url_for("jobs.government_detail", job_id=gj.id),
+                "sector": "Government",
+            })
+    upcoming_deadlines.sort(key=lambda x: x["deadline"])
+    upcoming_deadlines = upcoming_deadlines[:5]
+
+    recent_activity = []
+    if current_user.resumes:
+        r0 = current_user.resumes[0]
+        recent_activity.append({"label": f"Uploaded resume: {r0.original_filename}", "when": r0.uploaded_at, "url": url_for("resume.results", resume_id=r0.id)})
+    for sg in SkillGapReport.query.filter_by(user_id=current_user.id).order_by(SkillGapReport.created_at.desc()).limit(2).all():
+        recent_activity.append({"label": f"Skill gap check: {sg.job_title_snapshot} ({sg.skill_match_percentage}%)", "when": sg.created_at, "url": url_for("user.reports")})
+    for er in EligibilityResult.query.filter_by(user_id=current_user.id).order_by(EligibilityResult.checked_at.desc()).limit(2).all():
+        recent_activity.append({"label": f"Eligibility check: {er.status}", "when": er.checked_at, "url": url_for("jobs.government_eligibility", job_id=er.government_job_id)})
+    recent_activity.sort(key=lambda x: x["when"], reverse=True)
 
     return render_template(
         "user/dashboard.html",
@@ -92,8 +124,13 @@ def dashboard():
         top_matches=evaluated_private[:5],
         smart_alerts=smart_alerts,
         gov_summary=gov_summary,
+        private_matched_count=private_matched_count,
+        top_missing_skills=top_missing_skills,
+        upcoming_deadlines=upcoming_deadlines,
+        recent_activity=recent_activity[:5],
         saved_count=SavedJob.query.filter_by(user_id=current_user.id).count(),
         resume_count=len(current_user.resumes),
+        latest_resume=current_user.resumes[0] if current_user.resumes else None,
         verified_skill_count=len(current_user.get_verified_skill_names()),
         notifications=notifications,
         cat_counts=cat_counts,

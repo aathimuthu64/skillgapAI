@@ -1,44 +1,67 @@
 {% if current_user.is_admin %}
-  <div class="sidebar-heading">Administration</div>
-  <nav class="nav flex-column">
-    <a class="nav-link {{ 'active' if request.endpoint == 'admin.dashboard' }}" href="{{ url_for('admin.dashboard') }}"><i class="bi bi-graph-up"></i> Admin Dashboard</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'admin.private_jobs' }}" href="{{ url_for('admin.private_jobs') }}"><i class="bi bi-briefcase"></i> Manage Private Jobs</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'admin.government_jobs' }}" href="{{ url_for('admin.government_jobs') }}"><i class="bi bi-bank"></i> Manage Gov Jobs</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'admin.gov_sources' }}" href="{{ url_for('admin.gov_sources') }}"><i class="bi bi-globe2"></i> Official Gov Sources &amp; Sync</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'admin.companies' }}" href="{{ url_for('admin.companies') }}"><i class="bi bi-building"></i> Manage Companies</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'admin.skills' }}" href="{{ url_for('admin.skills') }}"><i class="bi bi-tags"></i> Skills &amp; Qualifications</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'admin.notifications' }}" href="{{ url_for('admin.notifications') }}"><i class="bi bi-megaphone"></i> Manage Notifications</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'admin.users' }}" href="{{ url_for('admin.users') }}"><i class="bi bi-people"></i> User Management</a>
-  </nav>
-  <div class="sidebar-heading mt-3">Candidate Preview</div>
-  <nav class="nav flex-column">
-    <a class="nav-link" href="{{ url_for('jobs.private_list') }}"><i class="bi bi-search"></i> View Private Jobs</a>
-    <a class="nav-link" href="{{ url_for('jobs.government_list') }}"><i class="bi bi-award"></i> View Gov Jobs</a>
-    <a class="nav-link" href="{{ url_for('jobs.government_exams') }}"><i class="bi bi-calendar-event"></i> Gov Exam Tracker</a>
-  </nav>
+  <div>
+    <div class="sidebar-heading">Admin</div>
+    <nav class="nav flex-column">
+      <a class="nav-link {{ 'active' if request.endpoint == 'admin.private_jobs' }}" href="{{ url_for('admin.private_jobs') }}"><i class="bi bi-briefcase"></i> Private Jobs</a>
+      <a class="nav-link {{ 'active' if request.endpoint == 'admin.government_jobs' }}" href="{{ url_for('admin.government_jobs') }}"><i class="bi bi-bank"></i> Gov Jobs</a>
+      <a class="nav-link {{ 'active' if request.endpoint == 'admin.gov_sources' }}" href="{{ url_for('admin.gov_sources') }}"><i class="bi bi-globe2"></i> Official Sources</a>
+      <a class="nav-link {{ 'active' if request.endpoint == 'admin.users' }}" href="{{ url_for('admin.users') }}"><i class="bi bi-people"></i> Users</a>
+    </nav>
+    <details class="mt-3 px-2">
+      <summary class="sidebar-heading p-1">More Admin Tools</summary>
+      <nav class="nav flex-column mt-1">
+        <a class="nav-link {{ 'active' if request.endpoint == 'admin.companies' }}" href="{{ url_for('admin.companies') }}"><i class="bi bi-building"></i> Companies</a>
+        <a class="nav-link {{ 'active' if request.endpoint == 'admin.skills' }}" href="{{ url_for('admin.skills') }}"><i class="bi bi-tags"></i> Skills</a>
+        <a class="nav-link {{ 'active' if request.endpoint == 'admin.notifications' }}" href="{{ url_for('admin.notifications') }}"><i class="bi bi-megaphone"></i> Notifications</a>
+        <a class="nav-link" href="{{ url_for('jobs.private_list') }}"><i class="bi bi-eye"></i> Preview Private</a>
+        <a class="nav-link" href="{{ url_for('jobs.government_list') }}"><i class="bi bi-eye"></i> Preview Gov</a>
+      </nav>
+    </details>
+  </div>
+
+  <!-- Pinned Bottom-Left Corner: Admin Dashboard & Logout -->
+  <div class="sidebar-bottom">
+    <nav class="nav flex-column mb-2">
+      <a class="nav-link {{ 'active' if request.endpoint == 'admin.dashboard' }}" href="{{ url_for('admin.dashboard') }}">
+        <i class="bi bi-speedometer2"></i> Dashboard
+      </a>
+    </nav>
+    <a href="{{ url_for('auth.logout') }}" class="btn btn-sm w-100" style="background: var(--bone); color: var(--cafe-noir); font-weight: 600;">
+      <i class="bi bi-box-arrow-right me-1"></i> Logout
+    </a>
+  </div>
 {% else %}
-  <div class="sidebar-heading">Candidate Workspace</div>
-  <nav class="nav flex-column">
-    <a class="nav-link {{ 'active' if request.endpoint == 'user.dashboard' }}" href="{{ url_for('user.dashboard') }}"><i class="bi bi-speedometer2"></i> User Dashboard</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'user.profile' }}" href="{{ url_for('user.profile') }}"><i class="bi bi-person-badge"></i> User Profile</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'resume.upload' }}" href="{{ url_for('resume.upload') }}"><i class="bi bi-cloud-upload"></i> Resume Upload</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'resume.results' }}" href="{{ url_for('resume.results') }}"><i class="bi bi-file-earmark-text"></i> Resume Analysis</a>
-  </nav>
-  <div class="sidebar-heading mt-2">Jobs &amp; AI Engines</div>
-  <nav class="nav flex-column">
-    <a class="nav-link {{ 'active' if request.endpoint in ['jobs.private_list', 'jobs.private_matches'] }}" href="{{ url_for('jobs.private_list') }}"><i class="bi bi-briefcase"></i> Private Jobs &amp; Matches</a>
-    <a class="nav-link {{ 'active' if request.endpoint in ['jobs.government_list', 'jobs.government_eligibility'] }}" href="{{ url_for('jobs.government_list') }}"><i class="bi bi-bank"></i> Government Jobs &amp; Checker</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'jobs.government_exams' }}" href="{{ url_for('jobs.government_exams') }}"><i class="bi bi-calendar-event"></i> Gov Exam Tracker</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'jobs.compare_government_jobs' }}" href="{{ url_for('jobs.compare_government_jobs') }}"><i class="bi bi-columns-gap"></i> Compare Gov Jobs</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'jobs.government_dashboard' }}" href="{{ url_for('jobs.government_dashboard') }}"><i class="bi bi-bell"></i> Gov Hub &amp; Reminders</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'jobs.skill_gap' }}" href="{{ url_for('jobs.skill_gap') }}"><i class="bi bi-bar-chart-steps"></i> Skill Gap Analysis</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'jobs.career_roadmap' }}" href="{{ url_for('jobs.career_roadmap') }}"><i class="bi bi-signpost-split"></i> AI Career Roadmap</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'jobs.compare_jobs' }}" href="{{ url_for('jobs.compare_jobs') }}"><i class="bi bi-layout-split"></i> Job Comparison</a>
-  </nav>
-  <div class="sidebar-heading mt-2">Tracking &amp; Reports</div>
-  <nav class="nav flex-column">
-    <a class="nav-link {{ 'active' if request.endpoint == 'user.saved_jobs' }}" href="{{ url_for('user.saved_jobs') }}"><i class="bi bi-bookmark-heart"></i> Saved Jobs</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'user.progress' }}" href="{{ url_for('user.progress') }}"><i class="bi bi-graph-up-arrow"></i> Career Progress</a>
-    <a class="nav-link {{ 'active' if request.endpoint == 'user.reports' }}" href="{{ url_for('user.reports') }}"><i class="bi bi-file-earmark-pdf"></i> User Reports</a>
-  </nav>
+  <div>
+    <div class="sidebar-heading">Menu</div>
+    <nav class="nav flex-column">
+      <a class="nav-link {{ 'active' if request.endpoint in ['resume.upload', 'resume.results'] }}" href="{{ url_for('resume.results') if current_user.resumes else url_for('resume.upload') }}"><i class="bi bi-file-earmark-text"></i> My Resume</a>
+      <a class="nav-link {{ 'active' if request.endpoint in ['jobs.private_list', 'jobs.private_matches', 'jobs.private_detail', 'jobs.compare_jobs'] }}" href="{{ url_for('jobs.private_list') }}"><i class="bi bi-briefcase"></i> Private Jobs</a>
+      <a class="nav-link {{ 'active' if request.endpoint in ['jobs.government_list', 'jobs.government_eligibility', 'jobs.government_detail', 'jobs.compare_government_jobs'] }}" href="{{ url_for('jobs.government_list') }}"><i class="bi bi-bank"></i> Government Jobs</a>
+      <a class="nav-link {{ 'active' if request.endpoint in ['jobs.skill_gap', 'jobs.career_roadmap'] }}" href="{{ url_for('jobs.skill_gap') }}"><i class="bi bi-bar-chart-steps"></i> Skills &amp; Roadmap</a>
+      <a class="nav-link {{ 'active' if request.endpoint == 'user.profile' }}" href="{{ url_for('user.profile') }}"><i class="bi bi-person"></i> My Profile</a>
+    </nav>
+
+    <details class="mt-3 px-2" {{ 'open' if request.endpoint in ['jobs.government_exams', 'jobs.government_dashboard', 'user.saved_jobs', 'user.progress', 'user.reports', 'jobs.compare_jobs', 'jobs.compare_government_jobs'] }}>
+      <summary class="sidebar-heading p-1">More Tools</summary>
+      <nav class="nav flex-column mt-1">
+        <a class="nav-link {{ 'active' if request.endpoint == 'jobs.government_exams' }}" href="{{ url_for('jobs.government_exams') }}"><i class="bi bi-calendar-event"></i> Exam Tracker</a>
+        <a class="nav-link {{ 'active' if request.endpoint == 'user.saved_jobs' }}" href="{{ url_for('user.saved_jobs') }}"><i class="bi bi-bookmark"></i> Saved Jobs</a>
+        <a class="nav-link {{ 'active' if request.endpoint == 'user.reports' }}" href="{{ url_for('user.reports') }}"><i class="bi bi-file-earmark-pdf"></i> PDF Reports</a>
+        <a class="nav-link {{ 'active' if request.endpoint == 'user.progress' }}" href="{{ url_for('user.progress') }}"><i class="bi bi-graph-up"></i> Progress</a>
+        <a class="nav-link {{ 'active' if request.endpoint == 'jobs.government_dashboard' }}" href="{{ url_for('jobs.government_dashboard') }}"><i class="bi bi-bell"></i> Alerts &amp; Settings</a>
+      </nav>
+    </details>
+  </div>
+
+  <!-- Pinned Bottom-Left Corner: Dashboard & Logout -->
+  <div class="sidebar-bottom">
+    <nav class="nav flex-column mb-2">
+      <a class="nav-link {{ 'active' if request.endpoint == 'user.dashboard' }}" href="{{ url_for('user.dashboard') }}">
+        <i class="bi bi-house"></i> Dashboard
+      </a>
+    </nav>
+    <a href="{{ url_for('auth.logout') }}" class="btn btn-sm w-100" style="background: var(--bone); color: var(--cafe-noir); font-weight: 600;">
+      <i class="bi bi-box-arrow-right me-1"></i> Logout
+    </a>
+  </div>
 {% endif %}

@@ -91,7 +91,9 @@ new Chart(document.getElementById('adminSkillsChart'), {
     datasets: [{
       label: 'Job Postings Requiring Skill',
       data: {{ top_skills|map(attribute=1)|list|tojson }},
-      backgroundColor: '#1976d2',
+      backgroundColor: '#889063',
+      borderColor: '#4C3D19',
+      borderWidth: 1,
       borderRadius: 5
     }]
   },
@@ -105,7 +107,7 @@ if (am) {
       labels: {{ match_chart.keys()|list|tojson }},
       datasets: [{
         data: {{ match_chart.values()|list|tojson }},
-        backgroundColor: ['#16a34a', '#f59e0b', '#dc2626']
+        backgroundColor: ['#889063', '#CFB899', '#A94438']
       }]
     }
   });

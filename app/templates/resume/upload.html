@@ -1,23 +1,29 @@
 {% extends "base.html" %}
-{% block title %}Resume Upload | SkillGapAI{% endblock %}
+{% block title %}Upload Resume | SkillGapAI{% endblock %}
 {% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Upload Your Resume</h3>
+    <p class="text-muted small mb-0">Upload a PDF or DOCX resume (up to 5 MB) to extract skills and match jobs.</p>
+  </div>
+</div>
+
 <div class="row g-4">
   <div class="col-lg-6">
-    <div class="card p-4">
-      <h3 class="fw-bold text-primary mb-2"><i class="bi bi-cloud-arrow-up me-2"></i>Upload Resume (PDF or DOCX)</h3>
-      <p class="text-muted">Upload your resume for real NLP text &amp; skill extraction. Maximum file size: 5 MB. We never fabricate missing resume fields.</p>
+    <div class="card p-4 h-100">
+      <h5 class="fw-bold mb-3"><i class="bi bi-cloud-arrow-up me-2"></i>Select Resume File</h5>
       <form method="POST" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="border border-2 border-primary-subtle rounded-4 p-4 text-center bg-light mb-3">
-          <i class="bi bi-file-earmark-arrow-up display-5 text-primary"></i>
-          <div class="mt-2 mb-3">
-            <label for="resumeFile" class="form-label fw-semibold">Choose PDF or DOCX file</label>
+        <div class="border rounded-3 p-4 text-center bg-light mb-3">
+          <i class="bi bi-file-earmark-arrow-up display-5" style="color: var(--moss-green);"></i>
+          <div class="mt-3 mb-2">
+            <label for="resumeFile" class="form-label small fw-semibold">PDF or DOCX only (max 5 MB)</label>
             <input type="file" id="resumeFile" name="resume_file" accept=".pdf,.docx" class="form-control" required>
           </div>
-          <div class="small text-muted">Validated securely using extension, file size, and binary signature checks.</div>
+          <div class="small text-muted">Missing fields are never guessed; you can review and edit everything next.</div>
         </div>
         <button type="submit" class="btn btn-primary btn-lg w-100">
-          <i class="bi bi-cpu me-2"></i>Analyze Resume Now
+          <i class="bi bi-cpu me-2"></i>Analyze Resume
         </button>
       </form>
     </div>
@@ -25,29 +31,29 @@
 
   <div class="col-lg-6">
     <div class="card p-4 h-100">
-      <h5 class="fw-bold mb-3"><i class="bi bi-clock-history text-primary me-2"></i>Previously Uploaded Resumes</h5>
+      <h5 class="fw-bold mb-3"><i class="bi bi-clock-history me-2"></i>Uploaded Resumes</h5>
       {% if existing_resumes %}
-        <div class="list-group">
+        <div class="list-group list-group-flush">
           {% for r in existing_resumes %}
-          <div class="list-group-item d-flex justify-content-between align-items-center">
+          <div class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
             <div>
-              <div class="fw-semibold">{{ r.original_filename }}</div>
-              <small class="text-muted">{{ r.file_type }} &bull; {{ (r.file_size_bytes / 1024)|round(1) }} KB &bull; {{ r.uploaded_at.strftime('%d %b %Y %H:%M') }}</small>
+              <div class="fw-semibold small">{{ r.original_filename }}</div>
+              <small class="text-muted">{{ r.file_type }} &bull; {{ (r.file_size_bytes / 1024)|round(1) }} KB &bull; {{ r.uploaded_at.strftime('%d %b %Y') }}</small>
             </div>
             <div class="d-flex gap-2">
-              <a href="{{ url_for('resume.results', resume_id=r.id) }}" class="btn btn-sm btn-outline-primary">View Results</a>
+              <a href="{{ url_for('resume.results', resume_id=r.id) }}" class="btn btn-sm btn-outline-primary">Review</a>
               <form method="POST" action="{{ url_for('resume.delete', resume_id=r.id) }}" onsubmit="return confirm('Delete this resume permanently?');">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
               </form>
             </div>
           </div>
           {% endfor %}
         </div>
       {% else %}
-        <div class="text-center text-muted py-5">
-          <i class="bi bi-inbox fs-1"></i>
-          <p class="mt-2">You haven't uploaded any resume yet.</p>
+        <div class="text-center text-muted py-5 small">
+          <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+          No resumes uploaded yet.
         </div>
       {% endif %}
     </div>

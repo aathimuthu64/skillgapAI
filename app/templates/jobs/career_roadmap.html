@@ -1,39 +1,52 @@
 {% extends "base.html" %}
-{% block title %}AI Career Roadmap | SkillGapAI{% endblock %}
+{% block title %}Career Roadmap | SkillGapAI{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
   <div>
-    <h3 class="fw-bold mb-1">Personalized AI Career Roadmap</h3>
-    <p class="text-muted mb-0">Engine Active: <span class="badge bg-primary">{{ roadmap.engine }}</span></p>
+    <h3 class="fw-bold mb-1">Career Roadmap</h3>
+    <p class="text-muted small mb-0">Clear steps to learn missing skills and apply with confidence.</p>
   </div>
-  <a href="{{ url_for('user.download_pdf_report') }}" class="btn btn-outline-primary"><i class="bi bi-file-earmark-pdf me-1"></i> Export Roadmap PDF</a>
+  <div class="btn-group btn-group-sm">
+    <a href="{{ url_for('jobs.skill_gap') }}" class="btn btn-outline-primary">Skill Gap</a>
+    <a href="{{ url_for('jobs.career_roadmap') }}" class="btn btn-primary">Career Roadmap</a>
+  </div>
 </div>
 
-<div class="card p-4 mb-4 border-primary-subtle bg-white">
-  <h5 class="fw-bold text-primary mb-2"><i class="bi bi-stars me-2"></i>Career Assessment Summary</h5>
-  <p class="mb-2">{{ roadmap.summary }}</p>
-  {% if roadmap.ai_narrative %}
-    <div class="alert alert-info mb-0 small" style="white-space: pre-line;">{{ roadmap.ai_narrative }}</div>
-  {% endif %}
+<div class="card p-4 mb-4">
+  <h5 class="fw-bold mb-3">5 Simple Steps</h5>
+  <div class="row g-2 small">
+    {% for num, title, desc in [
+      ('1', 'Learn Missing Skill', 'Start with high-demand missing skills.'),
+      ('2', 'Practice Exercises', 'Build comfort through daily coding tasks.'),
+      ('3', 'Build a Project', 'Create one small working project.'),
+      ('4', 'Update Resume', 'Add your project & verify the skill.'),
+      ('5', 'Apply for Jobs', 'Apply to top matched roles.')
+    ] %}
+    <div class="col-md">
+      <div class="p-3 rounded-3 bg-light border h-100">
+        <span class="badge bg-primary mb-2">Step {{ num }}</span>
+        <div class="fw-bold">{{ title }}</div>
+        <div class="text-muted">{{ desc }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
 </div>
 
 <div class="row g-4 mb-4">
   <div class="col-lg-6">
     <div class="card p-4 h-100">
-      <h5 class="fw-bold mb-3">Recommended Career Roles</h5>
-      {% for r in roadmap.suggested_roles %}
-      <div class="border rounded-3 p-3 mb-3">
+      <h5 class="fw-bold mb-3">Best Roles For You</h5>
+      {% for r in roadmap.suggested_roles[:4] %}
+      <div class="border rounded-3 p-3 mb-2 bg-light">
         <div class="d-flex justify-content-between align-items-center mb-1">
           <h6 class="fw-bold mb-0">{{ r.role }}</h6>
-          <span class="badge bg-primary">{{ r.readiness_pct }}% Ready</span>
+          <span class="badge bg-primary">{{ r.readiness_pct }}%</span>
         </div>
-        <div class="progress mb-2" style="height: 8px;">
+        <div class="progress mb-2" style="height: 6px;">
           <div class="progress-bar" style="width: {{ r.readiness_pct }}%;"></div>
         </div>
-        <div class="small text-muted">
-          <strong>Matched:</strong> {{ r.matched_skills|join(', ') or 'None' }}<br>
-          <strong>Learn Next:</strong> {{ r.skills_to_learn|join(', ') or 'All covered!' }}
-        </div>
+        <div class="small text-muted">Learn next: {{ r.skills_to_learn|join(', ') or 'Ready!' }}</div>
       </div>
       {% endfor %}
     </div>
@@ -41,37 +54,19 @@
 
   <div class="col-lg-6">
     <div class="card p-4 h-100">
-      <h5 class="fw-bold mb-3">8-Week Structured Learning Roadmap</h5>
-      {% for ph in roadmap.roadmap %}
-      <div class="border-start border-4 border-primary ps-3 mb-3">
-        <h6 class="fw-bold mb-1">{{ ph.phase }}</h6>
-        <div class="small text-primary fw-semibold mb-1">Focus: {{ ph.focus|join(', ') }}</div>
-        <p class="small text-muted mb-0">{{ ph.action }}</p>
+      <h5 class="fw-bold mb-3">Recommended Courses &amp; Links</h5>
+      {% for res in roadmap.recommended_resources[:6] %}
+      <div class="border-bottom pb-2 mb-2 small d-flex justify-content-between align-items-center gap-2">
+        <div>
+          <span class="badge bg-light text-primary border me-1">{{ res.skill }}</span>
+          <a href="{{ res.url }}" target="_blank" rel="noopener" class="fw-semibold text-decoration-none">{{ res.title }}</a>
+        </div>
+        <span class="text-muted text-nowrap">{{ res.provider }}</span>
       </div>
+      {% else %}
+      <p class="small text-muted mb-0">No extra courses needed right now.</p>
       {% endfor %}
-      <hr>
-      <h6 class="fw-bold">Recommended Practice Projects</h6>
-      <ul class="small mb-0">
-        {% for pr in roadmap.practice_projects %}<li>{{ pr }}</li>{% endfor %}
-      </ul>
     </div>
-  </div>
-</div>
-
-<div class="card p-4">
-  <h5 class="fw-bold text-primary mb-3">Curated Learning Resources</h5>
-  <div class="row g-3">
-    {% for res in roadmap.recommended_resources %}
-    <div class="col-md-4">
-      <div class="border rounded-3 p-3 h-100 bg-light">
-        <span class="badge bg-primary mb-2">{{ res.skill }}</span>
-        <h6 class="fw-bold mb-1"><a href="{{ res.url }}" target="_blank" rel="noopener" class="text-decoration-none">{{ res.title }}</a></h6>
-        <div class="small text-muted">{{ res.provider }} &bull; {{ res.type }} &bull; ~{{ res.hours }} hrs</div>
-      </div>
-    </div>
-    {% else %}
-    <div class="col-12 text-muted">Your verified profile covers our core tracks! Explore advanced specializations on the Skill Gap page.</div>
-    {% endfor %}
   </div>
 </div>
 {% endblock %}

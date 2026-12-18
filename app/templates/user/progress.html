@@ -1,40 +1,40 @@
 {% extends "base.html" %}
-{% block title %}Career Progress Tracker | SkillGapAI{% endblock %}
+{% block title %}Career Progress | SkillGapAI{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
   <div>
     <h3 class="fw-bold mb-1">Career Progress Tracker</h3>
-    <p class="text-muted mb-0">Track your historical skill match percentages and job readiness evolution over time.</p>
+    <p class="text-muted small mb-0">History of your skill match improvements over time.</p>
   </div>
-  <a href="{{ url_for('jobs.skill_gap') }}" class="btn btn-primary">Run New Skill Gap Check</a>
+  <a href="{{ url_for('jobs.skill_gap') }}" class="btn btn-sm btn-primary">New Skill Gap Check</a>
 </div>
 
 <div class="card p-4 mb-4">
-  <h5 class="fw-bold mb-3">Skill Match Trend Over Time (%)</h5>
+  <h5 class="fw-bold mb-3">Skill Match Trend (%)</h5>
   {% if chart_labels %}
     <canvas id="progressChart" height="100"></canvas>
   {% else %}
-    <p class="text-muted mb-0">Run a Skill Gap Analysis or Private Job Match to start recording your progress timeline.</p>
+    <p class="text-muted small mb-0">Run a Skill Gap Analysis or Private Job Match to start tracking progress.</p>
   {% endif %}
 </div>
 
 <div class="row g-4">
   <div class="col-lg-6">
     <div class="card p-4 h-100">
-      <h5 class="fw-bold mb-3">Skill Gap Snapshots</h5>
+      <h5 class="fw-bold mb-3">Skill Gap History</h5>
       <div class="table-responsive">
-        <table class="table table-sm align-middle">
-          <thead><tr><th>Date</th><th>Target Role</th><th>Skill Match</th><th>Missing</th></tr></thead>
+        <table class="table table-sm align-middle small">
+          <thead class="table-light"><tr><th>Date</th><th>Target Role</th><th>Match</th><th>Missing</th></tr></thead>
           <tbody>
             {% for r in gap_history %}
             <tr>
-              <td class="small">{{ r.created_at.strftime('%d %b %Y') }}</td>
+              <td>{{ r.created_at.strftime('%d %b %Y') }}</td>
               <td>{{ r.job_title_snapshot }}</td>
               <td><span class="badge bg-primary">{{ r.skill_match_percentage }}%</span></td>
-              <td class="small text-muted">{{ r.get_missing_skills()|join(', ') or 'None' }}</td>
+              <td class="text-muted">{{ r.get_missing_skills()|join(', ') or 'None' }}</td>
             </tr>
             {% else %}
-            <tr><td colspan="4" class="text-muted">No snapshots recorded yet.</td></tr>
+            <tr><td colspan="4" class="text-muted">No skill gap snapshots yet.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -43,20 +43,20 @@
   </div>
   <div class="col-lg-6">
     <div class="card p-4 h-100">
-      <h5 class="fw-bold mb-3">Recent Job Match Logs</h5>
+      <h5 class="fw-bold mb-3">Job Match History</h5>
       <div class="table-responsive">
-        <table class="table table-sm align-middle">
-          <thead><tr><th>Date</th><th>Job Title</th><th>Score</th><th>Band</th></tr></thead>
+        <table class="table table-sm align-middle small">
+          <thead class="table-light"><tr><th>Date</th><th>Job Title</th><th>Score</th><th>Category</th></tr></thead>
           <tbody>
             {% for m in match_history %}
             <tr>
-              <td class="small">{{ m.created_at.strftime('%d %b %Y') }}</td>
+              <td>{{ m.created_at.strftime('%d %b %Y') }}</td>
               <td>{{ m.private_job.title if m.private_job else 'Role' }}</td>
               <td><strong>{{ m.match_score }}%</strong></td>
               <td><span class="badge bg-{{ 'success' if m.match_category == 'Strong Match' else ('warning text-dark' if m.match_category == 'Partial Match' else 'secondary') }}">{{ m.match_category }}</span></td>
             </tr>
             {% else %}
-            <tr><td colspan="4" class="text-muted">No job matches evaluated yet.</td></tr>
+            <tr><td colspan="4" class="text-muted">No job matches recorded yet.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -77,8 +77,8 @@ if (pCtx) {
       datasets: [{
         label: 'Skill Match %',
         data: {{ chart_values|tojson }},
-        borderColor: '#0d47a1',
-        backgroundColor: 'rgba(25, 118, 210, 0.12)',
+        borderColor: '#4C3D19',
+        backgroundColor: 'rgba(136, 144, 99, 0.22)',
         fill: true,
         tension: 0.3
       }]

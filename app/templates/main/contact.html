@@ -1,44 +1,44 @@
 {% extends "base.html" %}
 {% set hide_sidebar = true %}
-{% block title %}Contact &amp; Help | SkillGapAI{% endblock %}
+{% block title %}Contact | SkillGapAI{% endblock %}
 {% block public_content %}
 <div class="container py-5">
   <div class="row g-4">
     <div class="col-lg-5">
       <div class="card p-4 h-100">
-        <h3 class="fw-bold text-primary mb-3">Help &amp; Support Guide</h3>
-        <p class="text-muted">Need help uploading your resume, verifying extracted skills, or configuring MySQL/Gemini API? Reach out or review our quick FAQ below.</p>
-        <ul class="list-unstyled mt-3">
-          <li class="mb-3"><i class="bi bi-file-earmark-check text-primary me-2"></i><strong>Accepted Resumes:</strong> PDF &amp; DOCX up to 5 MB.</li>
-          <li class="mb-3"><i class="bi bi-shield-lock text-primary me-2"></i><strong>Privacy:</strong> Only you and administrators (for moderation) can view profile stats; you can delete your resume anytime.</li>
-          <li class="mb-3"><i class="bi bi-envelope text-primary me-2"></i><strong>Support Desk:</strong> support@skillgap.demo</li>
+        <h3 class="fw-bold mb-3">Help &amp; Support</h3>
+        <p class="text-muted small">Questions about uploading resumes, eligibility rules, or job listings? Check our quick guide or message us.</p>
+        <ul class="list-unstyled small mt-3 mb-0">
+          <li class="mb-3"><i class="bi bi-file-earmark-check me-2" style="color: var(--moss-green);"></i><strong>Supported Resumes:</strong> PDF &amp; DOCX (max 5 MB)</li>
+          <li class="mb-3"><i class="bi bi-shield-lock me-2" style="color: var(--moss-green);"></i><strong>Data Privacy:</strong> Your resume is private and deletable anytime</li>
+          <li><i class="bi bi-envelope me-2" style="color: var(--moss-green);"></i><strong>Email:</strong> support@skillgap.demo</li>
         </ul>
       </div>
     </div>
     <div class="col-lg-7">
       <div class="card p-4">
-        <h4 class="fw-bold mb-3">Send an Inquiry</h4>
+        <h4 class="fw-bold mb-3">Send a Message</h4>
         <form method="POST">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="row g-3">
             <div class="col-md-6">
-              <label class="form-label">Your Name</label>
+              <label class="form-label small fw-semibold">Name</label>
               <input type="text" name="name" class="form-control" required>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Email Address</label>
+              <label class="form-label small fw-semibold">Email</label>
               <input type="email" name="email" class="form-control" required>
             </div>
             <div class="col-12">
-              <label class="form-label">Subject</label>
-              <input type="text" name="subject" class="form-control" placeholder="Resume parsing / Eligibility rule / General">
+              <label class="form-label small fw-semibold">Subject</label>
+              <input type="text" name="subject" class="form-control" placeholder="Resume help / Eligibility / General">
             </div>
             <div class="col-12">
-              <label class="form-label">Message</label>
+              <label class="form-label small fw-semibold">Message</label>
               <textarea name="message" rows="4" class="form-control" required></textarea>
             </div>
             <div class="col-12">
-              <button type="submit" class="btn btn-primary px-4">Submit Inquiry</button>
+              <button type="submit" class="btn btn-primary px-4">Send Message</button>
             </div>
           </div>
         </form>

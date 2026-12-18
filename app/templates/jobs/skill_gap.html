@@ -1,18 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Skill Gap Analysis &amp; What-If Simulator | SkillGapAI{% endblock %}
+{% block title %}Skill Gap Analysis | SkillGapAI{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
   <div>
-    <h3 class="fw-bold mb-1">Skill Gap Analyzer &amp; What-If Simulator</h3>
-    <p class="text-muted mb-0">Compare your verified skills with any target role, visualize missing skills, and simulate skill improvements safely.</p>
+    <h3 class="fw-bold mb-1">Skill Gap &amp; Roadmap</h3>
+    <p class="text-muted small mb-0">Pick a job to see which skills you already have and what to learn next.</p>
   </div>
-  <a href="{{ url_for('jobs.career_roadmap') }}" class="btn btn-outline-primary"><i class="bi bi-signpost-split me-1"></i> View AI Roadmap</a>
+  <div class="btn-group btn-group-sm">
+    <a href="{{ url_for('jobs.skill_gap') }}" class="btn btn-primary">Skill Gap</a>
+    <a href="{{ url_for('jobs.career_roadmap') }}" class="btn btn-outline-primary">Career Roadmap</a>
+  </div>
 </div>
 
 <div class="card p-3 mb-4">
-  <div class="row g-2 align-items-end">
+  <div class="row g-2">
     <div class="col-md-6">
-      <label class="form-label small fw-semibold mb-1">Switch Private Sector Role</label>
+      <label class="form-label small fw-semibold mb-1">Target Private Role</label>
       <select class="form-select form-select-sm" onchange="if(this.value) window.location.href=this.value;">
         {% for pj in private_jobs %}
           <option value="{{ url_for('jobs.skill_gap', sector='private', job_id=pj.id) }}" {{ 'selected' if sector == 'private' and selected_job and selected_job.id == pj.id }}>
@@ -22,7 +25,7 @@
       </select>
     </div>
     <div class="col-md-6">
-      <label class="form-label small fw-semibold mb-1">Or Switch Government Sector Role</label>
+      <label class="form-label small fw-semibold mb-1">Or Target Government Post</label>
       <select class="form-select form-select-sm" onchange="if(this.value) window.location.href=this.value;">
         <option value="">-- Select Government Post --</option>
         {% for gj in gov_jobs %}
@@ -36,109 +39,101 @@
 </div>
 
 {% if gap %}
-<div class="row g-4 mb-4">
-  <div class="col-lg-7">
-    <div class="card p-4 h-100">
-      <div class="d-flex justify-content-between align-items-start mb-3">
-        <div>
-          <span class="badge bg-primary">{{ sector|title }} Sector</span>
-          <h4 class="fw-bold mt-2 mb-0">{{ gap.job_title }}</h4>
-        </div>
-        <div class="text-end">
-          <div class="fs-2 fw-bold text-primary">{{ gap.skill_match_percentage }}%</div>
-          <div class="small text-muted">Skill Match</div>
-        </div>
-      </div>
+<div class="card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+    <div>
+      <span class="badge bg-light text-primary border">{{ sector|title }}</span>
+      <h4 class="fw-bold mt-1 mb-0">{{ gap.job_title }}</h4>
+    </div>
+    <div class="text-end">
+      <div class="fs-2 fw-bold text-primary">{{ gap.skill_match_percentage }}%</div>
+      <div class="small text-muted">Skill Match</div>
+    </div>
+  </div>
 
-      {% if what_if_match and baseline_match %}
-      <div class="alert alert-success py-2 small">
-        <i class="bi bi-magic me-1"></i>
-        <strong>What-If Simulation Active:</strong> Weighted Job Match Score improved from
-        <strong>{{ baseline_match.match_score }}%</strong> &rarr; <strong>{{ what_if_match.match_score }}%</strong>
-        (Simulated: {{ gap.simulated_skills|join(', ') }}). Your verified profile has NOT been modified yet.
-      </div>
-      {% endif %}
+  <div class="progress mb-4" style="height: 10px;">
+    <div class="progress-bar" role="progressbar" style="width: {{ gap.skill_match_percentage }}%;"></div>
+  </div>
 
-      <div class="mb-3">
-        <h6 class="fw-bold text-success">Available / Matched Skills ({{ gap.matched_skills|length }})</h6>
+  {% if what_if_match and baseline_match %}
+  <div class="alert alert-success py-2 small mb-3">
+    <strong>What-If Result:</strong> Job match score rises from <strong>{{ baseline_match.match_score }}%</strong> &rarr; <strong>{{ what_if_match.match_score }}%</strong>
+    if you learn {{ gap.simulated_skills|join(', ') }}.
+  </div>
+  {% endif %}
+
+  <div class="row g-3 mb-3">
+    <div class="col-md-6">
+      <div class="p-3 rounded-3 bg-light border h-100">
+        <div class="fw-bold small mb-2" style="color: var(--kombu-green);">Your Existing Skills ({{ gap.matched_skills|length }})</div>
         {% for s in gap.matched_skills %}
           <span class="skill-pill skill-matched"><i class="bi bi-check-lg me-1"></i>{{ s }}</span>
         {% else %}
-          <span class="text-muted small">No required skills matched yet.</span>
+          <span class="text-muted small">None matched yet.</span>
         {% endfor %}
       </div>
-
-      <div class="mb-3">
-        <h6 class="fw-bold text-danger">Missing Skills ({{ gap.missing_skills|length }})</h6>
+    </div>
+    <div class="col-md-6">
+      <div class="p-3 rounded-3 bg-light border h-100">
+        <div class="fw-bold small text-danger mb-2">Missing Skills ({{ gap.missing_skills|length }})</div>
         {% for s in gap.missing_skills %}
           <span class="skill-pill skill-missing"><i class="bi bi-x-lg me-1"></i>{{ s }}</span>
         {% else %}
-          <span class="text-success small fw-semibold">Zero skill gaps! All required skills are covered.</span>
+          <span class="small fw-semibold" style="color: var(--kombu-green);">All required skills covered!</span>
         {% endfor %}
       </div>
-
-      {% if gap.missing_skills or gap.simulated_skills %}
-      <hr>
-      <h6 class="fw-bold text-primary"><i class="bi bi-sliders me-1"></i>What-If Skill Improvement Simulator</h6>
-      <p class="small text-muted mb-2">Check skills you are practicing/learning to preview your updated match score, or confirm to add them to your verified profile:</p>
-      <form method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="d-flex flex-wrap gap-3 mb-3">
-          {% for sk in (gap.missing_skills + gap.simulated_skills)|unique %}
-          <div class="form-check">
-            <input class="form-check-input" type="checkbox" name="simulated_skills" value="{{ sk }}" id="sim_{{ loop.index }}" {{ 'checked' if sk in gap.simulated_skills }}>
-            <label class="form-check-label small fw-semibold" for="sim_{{ loop.index }}">{{ sk }}</label>
-          </div>
-          {% endfor %}
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-          <button type="submit" name="action" value="simulate" class="btn btn-sm btn-outline-primary">
-            <i class="bi bi-play-circle me-1"></i> Preview What-If Score
-          </button>
-          <button type="submit" name="action" value="confirm_save" class="btn btn-sm btn-success" onclick="return confirm('Confirm adding the checked skills to your verified profile?');">
-            <i class="bi bi-check2-circle me-1"></i> Confirm &amp; Save to Verified Profile
-          </button>
-        </div>
-      </form>
-      {% endif %}
     </div>
   </div>
 
-  <div class="col-lg-5">
-    <div class="card p-4 h-100">
-      <h5 class="fw-bold text-primary mb-3">Skill Gap Visualization</h5>
-      <canvas id="gapDoughnutChart" height="180"></canvas>
-      <hr>
-      <canvas id="gapBarChart" height="160"></canvas>
-    </div>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+    <a href="{{ url_for('jobs.career_roadmap') }}" class="btn btn-primary">
+      <i class="bi bi-signpost-split me-1"></i>Improve Missing Skills
+    </a>
+    <span class="small text-muted">Required: {{ (gap.matched_skills + gap.missing_skills)|join(', ') }}</span>
   </div>
-</div>
 
-<div class="card p-4">
-  <h5 class="fw-bold text-primary mb-3"><i class="bi bi-book me-2"></i>Recommended Learning Plan to Bridge Missing Skills</h5>
-  {% if gap.improvement_plan %}
-    <div class="row g-3">
+  {% if gap.missing_skills or gap.simulated_skills %}
+  <details class="mt-3 pt-3 border-top">
+    <summary class="small fw-semibold text-primary">Try What-If Simulator (Preview score before learning)</summary>
+    <form method="POST" class="mt-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="d-flex flex-wrap gap-3 mb-2">
+        {% for sk in (gap.missing_skills + gap.simulated_skills)|unique %}
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="simulated_skills" value="{{ sk }}" id="sim_{{ loop.index }}" {{ 'checked' if sk in gap.simulated_skills }}>
+          <label class="form-check-label small fw-semibold" for="sim_{{ loop.index }}">{{ sk }}</label>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="submit" name="action" value="simulate" class="btn btn-sm btn-outline-primary">Preview New Score</button>
+        <button type="submit" name="action" value="confirm_save" class="btn btn-sm btn-moss" onclick="return confirm('Add checked skills to your verified profile?');">Add to Profile</button>
+      </div>
+    </form>
+  </details>
+  {% endif %}
+
+  <details class="mt-2 pt-2 border-top">
+    <summary class="small fw-semibold text-muted">Show Visual Charts &amp; Learning Links</summary>
+    <div class="row g-3 mt-2">
+      <div class="col-md-5"><canvas id="gapDoughnutChart" height="175"></canvas></div>
+      <div class="col-md-7"><canvas id="gapBarChart" height="175"></canvas></div>
+    </div>
+    {% if gap.improvement_plan %}
+    <div class="row g-2 mt-2">
       {% for item in gap.improvement_plan %}
       <div class="col-md-6">
-        <div class="border rounded-3 p-3 h-100 bg-light">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <h6 class="fw-bold mb-0">{{ item.skill }}</h6>
-            <span class="badge bg-{{ 'danger' if item.priority == 'High' else 'warning text-dark' }}">{{ item.priority }} Priority (~{{ item.estimated_weeks }} wks)</span>
-          </div>
-          {% for res in item.resources %}
-          <div class="small mb-1">
-            <i class="bi bi-link-45deg text-primary"></i>
-            <a href="{{ res.url }}" target="_blank" rel="noopener" class="fw-semibold text-decoration-none">{{ res.title }}</a>
-            <span class="text-muted">({{ res.provider }} &bull; {{ res.hours }}h)</span>
-          </div>
+        <div class="p-2 rounded bg-light border small">
+          <strong>{{ item.skill }}</strong> (~{{ item.estimated_weeks }} wks):
+          {% for res in item.resources[:2] %}
+            <div><a href="{{ res.url }}" target="_blank" rel="noopener">{{ res.title }}</a> ({{ res.provider }})</div>
           {% endfor %}
         </div>
       </div>
       {% endfor %}
     </div>
-  {% else %}
-    <p class="text-success mb-0">You already possess all required skills for this job! Focus on building showcase projects and interview readiness.</p>
-  {% endif %}
+    {% endif %}
+  </details>
 </div>
 {% endif %}
 {% endblock %}
@@ -152,7 +147,7 @@ new Chart(document.getElementById('gapDoughnutChart'), {
     labels: {{ gap.chart_data.labels|tojson }},
     datasets: [{
       data: {{ gap.chart_data.counts|tojson }},
-      backgroundColor: ['#16a34a', '#dc2626']
+      backgroundColor: ['#889063', '#A94438']
     }]
   }
 });
@@ -163,7 +158,9 @@ new Chart(document.getElementById('gapBarChart'), {
     datasets: [{
       label: 'Readiness %',
       data: {{ gap.chart_data.skill_status|tojson }},
-      backgroundColor: {{ gap.chart_data.skill_status|tojson }}.map(v => v === 100 ? '#1976d2' : '#fca5a5')
+      backgroundColor: {{ gap.chart_data.skill_status|tojson }}.map(v => v === 100 ? '#889063' : '#CFB899'),
+      borderColor: '#4C3D19',
+      borderWidth: 1
     }]
   },
   options: { scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }

@@ -1,151 +1,86 @@
 {% extends "base.html" %}
-{% block title %}Private Jobs &amp; Matches | SkillGapAI{% endblock %}
+{% block title %}Private Jobs | SkillGapAI{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
   <div>
-    <h3 class="fw-bold mb-1">Private Jobs &amp; Resume Match Scores</h3>
-    <p class="text-muted mb-0">Live corporate openings and active job feeds (Remotive &amp; Arbeitnow) with weighted resume match breakdown.</p>
+    <h3 class="fw-bold mb-1">Private Jobs ({{ jobs|length }})</h3>
+    <p class="text-muted small mb-0">Available openings ranked by match with your verified skills.</p>
   </div>
+  {% if current_user.is_authenticated %}
   <div class="d-flex gap-2">
-    {% if current_user.is_authenticated %}
-      <form method="POST" action="{{ url_for('jobs.sync_live_jobs') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="btn btn-outline-primary"><i class="bi bi-arrow-repeat me-1"></i> Sync Live Jobs</button>
-      </form>
-      <a href="{{ url_for('jobs.compare_jobs') }}" class="btn btn-outline-primary"><i class="bi bi-layout-split me-1"></i> Compare Jobs</a>
-    {% endif %}
+    <form method="POST" action="{{ url_for('jobs.sync_live_jobs') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-repeat me-1"></i>Refresh Jobs</button>
+    </form>
+    <a href="{{ url_for('jobs.compare_jobs') }}" class="btn btn-sm btn-outline-secondary">Compare</a>
   </div>
-</div>
-
-{% if current_user.is_authenticated %}
-<div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 small">
-  <div>
-    <strong>Match Weights:</strong> Education {{ weights.education }}% &bull; Languages {{ weights.programming_languages }}% &bull; Technical Skills {{ weights.technical_skills }}% &bull; Projects/Exp {{ weights.projects_experience }}% &bull; Certifications {{ weights.certifications }}%
-  </div>
-  <div class="d-flex flex-wrap gap-2">
-    <span class="badge bg-success">Strong Match (80+): {{ match_counts['Strong Match'] }}</span>
-    <span class="badge bg-warning text-dark">Partial Match (60–79): {{ match_counts['Partial Match'] }}</span>
-    <span class="badge bg-secondary">Low Match (&lt;60): {{ match_counts['Low Match'] }}</span>
-  </div>
-</div>
-{% endif %}
-
-<div class="card p-3 mb-4">
-  <form method="GET" class="row g-2 align-items-end">
-    <div class="col-md-3">
-      <label class="form-label small mb-1">Keyword / Skill</label>
-      <input type="text" name="q" value="{{ request.args.get('q', '') }}" class="form-control form-control-sm" placeholder="Python, Analyst, Flask...">
-    </div>
-    <div class="col-md-2">
-      <label class="form-label small mb-1">Qualification</label>
-      <input type="text" name="qualification" value="{{ request.args.get('qualification', '') }}" class="form-control form-control-sm" placeholder="B.Sc, M.Sc, B.Tech">
-    </div>
-    <div class="col-md-2">
-      <label class="form-label small mb-1">Location</label>
-      <select name="location" class="form-select form-select-sm">
-        <option value="">All Locations</option>
-        {% for loc in locations %}
-          <option value="{{ loc }}" {{ 'selected' if request.args.get('location') == loc }}>{{ loc }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-md-2">
-      <label class="form-label small mb-1">Category</label>
-      <select name="category" class="form-select form-select-sm">
-        <option value="">All Categories</option>
-        {% for c in categories %}
-          <option value="{{ c }}" {{ 'selected' if request.args.get('category') == c }}>{{ c }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-md-1">
-      <label class="form-label small mb-1">Max Exp</label>
-      <input type="number" step="0.5" name="max_exp" value="{{ request.args.get('max_exp', '') }}" class="form-control form-control-sm" placeholder="Yrs">
-    </div>
-    <div class="col-md-2 d-flex gap-1">
-      <select name="sort" class="form-select form-select-sm">
-        {% if current_user.is_authenticated %}
-          <option value="match_desc" {{ 'selected' if sort_by == 'match_desc' }}>Best Match</option>
-        {% endif %}
-        <option value="latest" {{ 'selected' if sort_by == 'latest' }}>Latest</option>
-        <option value="salary_desc" {{ 'selected' if sort_by == 'salary_desc' }}>Highest Salary</option>
-      </select>
-      <button type="submit" class="btn btn-sm btn-primary">Filter</button>
-    </div>
-  </form>
+  {% endif %}
 </div>
 
 <div class="row g-3">
   {% for job in jobs %}
   {% set m = match_map.get(job.id) %}
+  {% set req_skills = job.get_required_skills() %}
   <div class="col-lg-6">
     <div class="card p-4 h-100">
-      <div class="d-flex justify-content-between align-items-start mb-2 gap-1 flex-wrap">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
         <div>
-          <span class="badge bg-light text-primary border">{{ job.category }}</span>
-          <span class="badge bg-light text-dark border">{{ job.job_type }}</span>
-          <span class="badge bg-success-subtle text-success border border-success-subtle">ACTIVE</span>
+          <h5 class="fw-bold mb-1">
+            <a href="{{ url_for('jobs.private_detail', job_id=job.id) }}" class="text-decoration-none">{{ job.title }}</a>
+          </h5>
+          <div class="small text-muted">{{ job.company.name }} &bull; {{ job.location }}</div>
         </div>
         {% if m %}
-          <div class="text-end">
-            <span class="badge fs-6 bg-{{ 'success' if m.match_category == 'Strong Match' else ('warning text-dark' if m.match_category == 'Partial Match' else 'danger') }}">
-              {{ m.match_score }}% &bull; {{ m.match_category }}
-            </span>
-          </div>
-        {% else %}
-          <small class="text-muted">ID: {{ job.job_code }}</small>
+          <span class="badge fs-6 bg-{{ 'success' if m.match_category == 'Strong Match' else ('warning text-dark' if m.match_category == 'Partial Match' else 'secondary') }}">
+            {{ m.match_score }}%
+          </span>
         {% endif %}
       </div>
 
-      <h5 class="fw-bold mb-1"><a href="{{ url_for('jobs.private_detail', job_id=job.id) }}" class="text-decoration-none">{{ job.title }}</a></h5>
-      <div class="text-muted small mb-2">
-        <i class="bi bi-building me-1"></i>{{ job.company.name }} &bull;
-        <i class="bi bi-geo-alt me-1"></i>{{ job.location }} &bull;
-        <i class="bi bi-cash-stack me-1"></i>{{ job.salary_display }}
+      <div class="small text-muted mb-2">
+        {{ job.required_qualification }} &bull; {{ job.required_experience_years }} yr(s) exp
+        {% if job.salary_display %} &bull; {{ job.salary_display }}{% endif %}
       </div>
-      <p class="small mb-2"><strong>Qualification:</strong> {{ job.required_qualification }} &bull; <strong>Exp:</strong> {{ job.required_experience_years }} yrs</p>
 
-      {% if m %}
-        <div class="small bg-light p-2 rounded mb-2">
-          <div><strong>Match Insight:</strong> {{ m.reason }}</div>
-          <div class="mt-1">
-            <span class="text-success fw-semibold">Matched:</span> {{ m.matched_skills|join(', ') or 'None' }}
-            {% if m.missing_skills %}
-              &bull; <span class="text-danger fw-semibold">Missing:</span> {{ m.missing_skills|join(', ') }}
-            {% endif %}
-          </div>
-        </div>
-      {% else %}
-        <div class="mb-3">
-          {% for sk in job.get_required_skills() %}
+      <div class="mb-3">
+        {% for sk in req_skills[:4] %}
+          {% if m and sk in m.matched_skills %}
+            <span class="skill-pill skill-matched">{{ sk }}</span>
+          {% elif m and sk in m.missing_skills %}
+            <span class="skill-pill skill-missing">{{ sk }}</span>
+          {% else %}
             <span class="skill-pill skill-neutral">{{ sk }}</span>
-          {% endfor %}
-        </div>
-      {% endif %}
+          {% endif %}
+        {% endfor %}
+        {% if req_skills|length > 4 %}
+          <span class="small text-muted">+{{ req_skills|length - 4 }} more</span>
+        {% endif %}
+      </div>
 
-      <div class="mt-auto pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2 small">
-        <span class="text-muted">Verified: {{ job.last_verified_date.strftime('%d %b %Y') }} | <a href="{{ job.source_url }}" target="_blank" rel="noopener">Source</a></span>
-        <div class="d-flex gap-1">
+      <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center gap-2">
+        <div class="d-flex gap-2">
           <a href="{{ url_for('jobs.private_detail', job_id=job.id) }}" class="btn btn-sm btn-outline-primary">Details</a>
-          <a href="{{ job.application_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success">Apply</a>
           {% if current_user.is_authenticated %}
-            <a href="{{ url_for('jobs.skill_gap', sector='private', job_id=job.id) }}" class="btn btn-sm btn-primary">Skill Gap</a>
-            {% if job.id not in saved_ids %}
+            <a href="{{ url_for('jobs.skill_gap', sector='private', job_id=job.id) }}" class="btn btn-sm btn-moss">Skill Gap</a>
+          {% endif %}
+        </div>
+        <div class="d-flex gap-1">
+          {% if current_user.is_authenticated and job.id not in saved_ids %}
             <form method="POST" action="{{ url_for('user.saved_jobs') }}" class="d-inline">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="action" value="save">
               <input type="hidden" name="sector" value="private">
               <input type="hidden" name="job_id" value="{{ job.id }}">
-              <button class="btn btn-sm btn-outline-secondary" title="Save Job"><i class="bi bi-bookmark"></i></button>
+              <button class="btn btn-sm btn-outline-secondary" title="Save"><i class="bi bi-bookmark"></i></button>
             </form>
-            {% endif %}
           {% endif %}
+          <a href="{{ job.application_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">Apply &nearr;</a>
         </div>
       </div>
     </div>
   </div>
   {% else %}
-  <div class="col-12"><div class="card p-5 text-center text-muted">No private jobs match your current filters.</div></div>
+  <div class="col-12"><div class="card p-5 text-center text-muted">No private jobs match your search.</div></div>
   {% endfor %}
 </div>
 {% endblock %}
