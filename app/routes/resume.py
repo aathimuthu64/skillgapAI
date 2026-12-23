@@ -28,6 +28,17 @@ logger = logging.getLogger(__name__)
 resume_bp = Blueprint("resume", __name__, url_prefix="/resume")
 
 
+def _strip_nul_bytes(value):
+    """Remove NUL (0x00) characters recursively so PostgreSQL TEXT/JSON inserts never crash."""
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, list):
+        return [_strip_nul_bytes(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _strip_nul_bytes(v) for k, v in value.items()}
+    return value
+
+
 @resume_bp.route("/upload", methods=["GET", "POST"])
 @login_required
 def upload():
@@ -38,11 +49,11 @@ def upload():
 
         if not is_valid:
             flash(error_msg, "danger")
-            return render_template("resume/upload.html")
+            return redirect(url_for("resume.upload"))
 
         upload_folder = current_app.config["UPLOAD_FOLDER"]
         os.makedirs(upload_folder, exist_ok=True)
-        stored_name = generate_safe_stored_filename(current_user.id, uploaded.filename)
+        stored_name = generate_safe_stored_filename(current_user.id, uploaded.filename, fallback_ext=ext)
         save_path = os.path.join(upload_folder, stored_name)
         uploaded.save(save_path)
         file_size = os.path.getsize(save_path)
@@ -55,21 +66,37 @@ def upload():
             if os.path.exists(save_path):
                 os.remove(save_path)
             flash(f"Could not extract text from the uploaded file: {exc}", "danger")
-            return render_template("resume/upload.html")
+            return redirect(url_for("resume.upload"))
 
-        raw_text = parsed.pop("raw_text", "")
-        resume_rec = Resume(
-            user_id=current_user.id,
-            original_filename=secure_filename(uploaded.filename),
-            stored_filename=stored_name,
-            file_type=ext.upper(),
-            file_size_bytes=file_size,
-            extracted_text=raw_text,
-            is_active=True,
-        )
-        resume_rec.set_extracted_data(parsed)
-        db.session.add(resume_rec)
-        db.session.commit()
+        raw_text = _strip_nul_bytes(parsed.pop("raw_text", ""))
+        parsed = _strip_nul_bytes(parsed)
+        orig_clean = secure_filename((uploaded.filename or "").strip())
+        if not orig_clean or "." not in orig_clean:
+            orig_clean = f"resume.{ext}"
+
+        try:
+            resume_rec = Resume(
+                user_id=current_user.id,
+                original_filename=orig_clean[:255],
+                stored_filename=stored_name,
+                file_type=ext.upper(),
+                file_size_bytes=file_size,
+                extracted_text=raw_text,
+                is_active=True,
+            )
+            resume_rec.set_extracted_data(parsed)
+            db.session.add(resume_rec)
+            db.session.commit()
+        except Exception as exc:
+            db.session.rollback()
+            logger.exception("Failed saving resume record for user %s", current_user.id)
+            if os.path.exists(save_path):
+                try:
+                    os.remove(save_path)
+                except OSError:
+                    pass
+            flash(f"Unable to save analyzed resume: {exc}", "danger")
+            return redirect(url_for("resume.upload"))
 
         flash("Resume uploaded and analyzed! Review extraction confidence and verify skills below.", "success")
         return redirect(url_for("resume.results", resume_id=resume_rec.id))

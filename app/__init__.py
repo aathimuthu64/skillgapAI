@@ -51,6 +51,11 @@ def create_app(config_class=Config):
             return redirect(target)
         return redirect(url_for("auth.login"))
 
+    @app.errorhandler(413)
+    def request_entity_too_large(error):
+        flash("Uploaded file is too large. Maximum allowed size is 5 MB.", "danger")
+        return redirect(url_for("resume.upload"))
+
     @app.errorhandler(403)
     def forbidden(error):
         return render_template("errors/403.html"), 403

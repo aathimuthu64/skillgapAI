@@ -313,3 +313,52 @@ def test_skill_verification_workflow_and_matching_isolation(client, app):
     match = evaluate_private_job_match(user, job)
     assert "Python" in match["matched_skills"]
     assert "Power BI" not in match["matched_skills"]
+
+
+def test_mobile_resume_upload_unicode_extensionless_and_schema_sync(client, app):
+    from app.models import Resume, User
+    from app.routes.resume import _strip_nul_bytes
+    from app.services.schema_sync import sync_missing_columns
+
+    # New user registers directly (simulating mobile user registering fresh on Render)
+    reg = client.post(
+        "/auth/register",
+        data={
+            "full_name": "Mobile Tester",
+            "email": "mobile.tester@demo.com",
+            "password": "Password123",
+            "confirm_password": "Password123",
+        },
+        follow_redirects=True,
+    )
+    assert reg.status_code == 200
+
+    pdf_bytes = make_sample_pdf_bytes("Mobile Tester\nmobile@example.com\nB.Sc Computer Science\nSkills: Python, SQL")
+
+    # 1. Unicode filename whose ASCII part becomes just 'pdf' under secure_filename
+    r1 = client.post(
+        "/resume/upload",
+        data={"resume_file": (io.BytesIO(pdf_bytes), "ஆதிமுத்து.pdf")},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert r1.status_code == 200
+    assert b"Skill Classification &amp; Verification" in r1.data
+
+    # 2. Android content-URI filename with no extension ('document') but valid %PDF magic bytes
+    r2 = client.post(
+        "/resume/upload",
+        data={"resume_file": (io.BytesIO(pdf_bytes), "document")},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert r2.status_code == 200
+    assert b"Skill Classification &amp; Verification" in r2.data
+
+    user = User.query.filter_by(email="mobile.tester@demo.com").first()
+    assert Resume.query.filter_by(user_id=user.id).count() == 2
+
+    # 3. Verify NUL-byte stripping & schema sync idempotency
+    cleaned = _strip_nul_bytes({"text": "hello\x00world", "nested": ["a\x00b"]})
+    assert cleaned == {"text": "helloworld", "nested": ["ab"]}
+    assert sync_missing_columns() == 0
