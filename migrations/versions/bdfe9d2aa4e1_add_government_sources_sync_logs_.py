@@ -124,7 +124,7 @@ def upgrade():
         batch_op.add_column(sa.Column('last_verified_at', sa.DateTime(), nullable=True))
         batch_op.add_column(sa.Column('last_source_update', sa.DateTime(), nullable=True))
         batch_op.add_column(sa.Column('verification_status', sa.String(length=40), server_default='Confirmed', nullable=False))
-        batch_op.add_column(sa.Column('is_archived', sa.Boolean(), server_default='0', nullable=False))
+        batch_op.add_column(sa.Column('is_archived', sa.Boolean(), server_default=sa.false(), nullable=False))
         batch_op.add_column(sa.Column('archived_at', sa.DateTime(), nullable=True))
         batch_op.add_column(sa.Column('revision_number', sa.Integer(), server_default='1', nullable=False))
         batch_op.add_column(sa.Column('revision_note', sa.String(length=300), nullable=True))

@@ -1,6 +1,7 @@
 import os
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
 from flask_wtf.csrf import CSRFError
+from sqlalchemy import text
 from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
 from app.extensions import csrf, db, login_manager, migrate
@@ -42,6 +43,14 @@ def create_app(config_class=Config):
 
     from app.services.gov_scheduler import start_government_scheduler
     start_government_scheduler(app)
+
+    @app.route("/health")
+    def health_check():
+        try:
+            db.session.execute(text("SELECT 1"))
+            return jsonify({"status": "ok", "database": db.engine.dialect.name}), 200
+        except Exception as exc:
+            return jsonify({"status": "error", "detail": str(exc)}), 500
 
     @app.errorhandler(CSRFError)
     def handle_csrf_error(error):

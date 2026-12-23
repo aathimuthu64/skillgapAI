@@ -5,6 +5,14 @@ def test_all_public_pages_render(client):
     home_html = client.get("/").get_data(as_text=True)
     assert "bottom-left-dock" not in home_html
 
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.get_json()["status"] == "ok"
+
+    from config import normalize_database_url
+    assert normalize_database_url("postgres://u:p@ep-abc.neon.tech/neondb") == "postgresql://u:p@ep-abc.neon.tech/neondb?sslmode=require"
+    assert normalize_database_url("postgresql://u:p@db.xyz.supabase.co:5432/postgres") == "postgresql://u:p@db.xyz.supabase.co:5432/postgres?sslmode=require"
+
 
 def test_all_user_pages_render(client):
     client.post("/auth/login", data={"email": "arun.kumar@student.demo", "password": "User@123"})

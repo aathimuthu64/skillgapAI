@@ -133,7 +133,7 @@ class GovernmentJob(db.Model):
     last_source_update = db.Column(db.DateTime, nullable=True)
     recruitment_status = db.Column(db.String(40), nullable=False, default="Application Open", index=True)
     verification_status = db.Column(db.String(40), nullable=False, default="Confirmed", server_default="Confirmed", index=True)  # Confirmed | Pending Review | Unverified | Conflicting | Outdated | Rejected
-    is_archived = db.Column(db.Boolean, nullable=False, default=False, server_default="0", index=True)
+    is_archived = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false(), index=True)
     archived_at = db.Column(db.DateTime, nullable=True)
     revision_number = db.Column(db.Integer, nullable=False, default=1, server_default="1")
     revision_note = db.Column(db.String(300))
